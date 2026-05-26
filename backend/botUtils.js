@@ -101,24 +101,26 @@ function validatePremiumFields(data) {
   if (data.tokensCreated !== undefined) {
     if (
       !Array.isArray(data.tokensCreated) ||
+      data.tokensCreated.length > 50 ||
       !data.tokensCreated.every(addr => typeof addr === 'string' && WALLET_ADDRESS_REGEX.test(addr))
     ) {
-      errors.push('TOKENS must be comma-separated valid Solana Base58 addresses (32–44 chars each)');
+      errors.push('TOKENS must be comma-separated valid Solana Base58 addresses (32-44 chars each), max 50 entries');
     }
   }
 
   if (data.forensicNotes !== undefined) {
-    if (typeof data.forensicNotes !== 'string') {
-      errors.push('NOTES must be a string');
+    if (typeof data.forensicNotes !== 'string' || data.forensicNotes.length > 500) {
+      errors.push('NOTES must be a string of max 500 characters');
     }
   }
 
   if (data.crossProjectLinks !== undefined) {
     if (
       !Array.isArray(data.crossProjectLinks) ||
+      data.crossProjectLinks.length > 50 ||
       !data.crossProjectLinks.every(addr => typeof addr === 'string' && WALLET_ADDRESS_REGEX.test(addr))
     ) {
-      errors.push('LINKS must be comma-separated valid Solana Base58 addresses (32–44 chars each)');
+      errors.push('LINKS must be comma-separated valid Solana Base58 addresses (32-44 chars each), max 50 entries');
     }
   }
 

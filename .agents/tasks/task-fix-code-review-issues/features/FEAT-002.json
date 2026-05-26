@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "fix",
   "description": "Fix critical security issues: timing-safe comparison, forensicNotes length limit, rate limiting on POST admin endpoint, and request body size limit",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Step 1 - Timing-safe comparison fix in backend/server.js POST /api/admin/wallets/:address/premium-forensics: Replace the length-check + timingSafeEqual pattern with hash-based comparison: `const hash = (v) => crypto.createHash('sha256').update(v).digest(); if (!crypto.timingSafeEqual(hash(adminToken), hash(validAdminToken)))`. This is around line 1580 in server.js where it checks `tokenBuf.length !== validBuf.length`.",
     "Step 2 - Timing-safe comparison fix in backend/middleware/requireAccess.js (telegram source around line 96): Replace the `aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf)` pattern with the same hash approach: `const hash = (v) => crypto.createHash('sha256').update(v).digest(); if (!crypto.timingSafeEqual(hash(tgToken), hash(configuredToken)))`.",

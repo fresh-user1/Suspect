@@ -104,9 +104,8 @@ function requireAccess(level, options = {}) {
           anyHeaderPresent = true;
           if (configuredToken) {
             try {
-              const aBuf = Buffer.from(tgToken);
-              const bBuf = Buffer.from(configuredToken);
-              if (aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf)) {
+              const hash = (v) => crypto.createHash('sha256').update(v).digest();
+              if (crypto.timingSafeEqual(hash(tgToken), hash(configuredToken))) {
                 req.isAdmin   = true;
                 req.adminAuth = { source: 'telegram' };
                 return next();
