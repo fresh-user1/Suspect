@@ -339,6 +339,14 @@ let server;
 
 function gracefulShutdown(signal) {
   console.log(`${signal} received. Shutting down gracefully...`);
+
+  // Force exit after 10 seconds if cleanup stalls
+  const forceExitTimeout = setTimeout(() => {
+    console.error('Graceful shutdown timed out. Forcing exit.');
+    process.exit(1);
+  }, 10000);
+  forceExitTimeout.unref(); // Don't keep process alive just for this timer
+
   bot.stopPolling();
   mongoose.connection.close(false).then(() => {
     console.log('MongoDB connection closed.');

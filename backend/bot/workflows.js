@@ -8,7 +8,16 @@
  */
 const crypto = require('crypto');
 
-module.exports = function setupBotWorkflows({ bot, chatId, Wallet, workflowState, pendingPremiumEntry, pendingFieldEdit, pendingEditConfirm, pendingBulkEdit, pendingPremiumData, pendingDelete, PREMIUM_INPUT_KEYS, PREMIUM_WORKFLOW_FIELDS, WORKFLOW_FIELD_PROMPTS, ARRAY_PREMIUM_FIELDS, parsePremiumInput, validatePremiumFields, buildPremiumPreview, buildBulkDiffPreview, buildDiffPreview, CAMEL_TO_KEY, SENSITIVE_FIELDS, showWorkflowConfirmation, CALLBACK, lookupVerifiedWallet, buildEditCurrentValues, buildDeletePreview, PREMIUM_HELP_TEXT, WALLET_ADDRESS_REGEX }) {
+module.exports = function setupBotWorkflows(deps) {
+  const { bot, chatId, Wallet, workflowState, pendingPremiumEntry, pendingFieldEdit, pendingEditConfirm, pendingBulkEdit, pendingPremiumData, pendingDelete, PREMIUM_INPUT_KEYS, PREMIUM_WORKFLOW_FIELDS, WORKFLOW_FIELD_PROMPTS, ARRAY_PREMIUM_FIELDS, parsePremiumInput, validatePremiumFields, buildPremiumPreview, buildBulkDiffPreview, buildDiffPreview, CAMEL_TO_KEY, SENSITIVE_FIELDS, showWorkflowConfirmation, CALLBACK, lookupVerifiedWallet, buildEditCurrentValues, buildDeletePreview, PREMIUM_HELP_TEXT, WALLET_ADDRESS_REGEX } = deps;
+
+  // Fail fast if critical dependencies are missing
+  const requiredDeps = ['bot', 'chatId', 'Wallet', 'workflowState', 'validatePremiumFields', 'parsePremiumInput'];
+  for (const dep of requiredDeps) {
+    if (deps[dep] === undefined) {
+      throw new Error(`setupBotWorkflows: missing required dependency "${dep}"`);
+    }
+  }
 
   // Shared auth check (issue #8): consolidate all chatId checks
   function isAdminChat(msg) {
@@ -29,16 +38,30 @@ module.exports = function setupBotWorkflows({ bot, chatId, Wallet, workflowState
       if (key && value) data[key] = value;
     });
 
+    // Basic numeric validation for forensic data
+    const liquidityBefore = Number(data.LiquidityBefore);
+    const liquidityAfter = Number(data.LiquidityAfter);
+    const drainDuration = Number(data.DrainDurationHours);
+    if (!Number.isFinite(liquidityBefore) || !Number.isFinite(liquidityAfter) || !Number.isFinite(drainDuration)) {
+      return; // silently ignore malformed forensic data
+    }
+
+    // Validate detectedPattern contains only strings
+    const detectedPattern = data.DetectedPattern?.split(',').map(s => s.trim()).filter(Boolean) || [];
+    if (!detectedPattern.every(item => typeof item === 'string')) {
+      return; // silently ignore malformed pattern data
+    }
+
     const wallet = await Wallet.findOne({ status: 'pending' })
       .sort({ createdAt: -1 });
 
     if (!wallet) return;
 
     wallet.forensic = {
-      liquidityBefore: Number(data.LiquidityBefore),
-      liquidityAfter: Number(data.LiquidityAfter),
-      drainDurationHours: Number(data.DrainDurationHours),
-      detectedPattern: data.DetectedPattern?.split(',') || [],
+      liquidityBefore,
+      liquidityAfter,
+      drainDurationHours: drainDuration,
+      detectedPattern,
       walletFunding: data.WalletFunding
     };
 
@@ -81,13 +104,29 @@ module.exports = function setupBotWorkflows({ bot, chatId, Wallet, workflowState
       return;
     }
 
+    // Validate using shared validation logic
+    const premiumFields = {
+      addLiquidityValue: data.AddLiquidityValue || undefined,
+      removeLiquidityValue: data.RemoveLiquidityValue || undefined,
+      walletFunding: data.WalletFunding || undefined,
+      tokensCreated: data.TokensCreated ? data.TokensCreated.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      forensicNotes: data.ForensicNotes || undefined,
+      crossProjectLinks: data.CrossProjectLinks ? data.CrossProjectLinks.split(',').map(s => s.trim()).filter(Boolean) : undefined
+    };
+
+    const errors = validatePremiumFields(premiumFields);
+    if (errors.length > 0) {
+      await bot.sendMessage(chatId, `❌ Validation failed:\n${errors.map(e => '• ' + e).join('\n')}`);
+      return;
+    }
+
     wallet.set('premiumForensics', {
-      addLiquidityValue: data.AddLiquidityValue || null,
-      removeLiquidityValue: data.RemoveLiquidityValue || null,
-      walletFunding: data.WalletFunding || null,
-      tokensCreated: data.TokensCreated ? data.TokensCreated.split(',').map(s => s.trim()).filter(Boolean) : [],
-      forensicNotes: data.ForensicNotes || null,
-      crossProjectLinks: data.CrossProjectLinks ? data.CrossProjectLinks.split(',').map(s => s.trim()).filter(Boolean) : [],
+      addLiquidityValue: premiumFields.addLiquidityValue || null,
+      removeLiquidityValue: premiumFields.removeLiquidityValue || null,
+      walletFunding: premiumFields.walletFunding || null,
+      tokensCreated: premiumFields.tokensCreated || [],
+      forensicNotes: premiumFields.forensicNotes || null,
+      crossProjectLinks: premiumFields.crossProjectLinks || [],
       updatedAt: new Date()
     });
 
