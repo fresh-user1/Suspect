@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "refactor",
   "description": "Refactor monolithic server.js into modular files: routes/wallets.js, routes/admin.js, bot/handlers.js, bot/workflows.js. Also fix DRY violations, chatId consistency, message handler ordering, async audit log reading, solscanLink validation, graceful shutdown, PendingStore expiry logging, trust proxy documentation, and escapeHtml entity fix.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Step 1 - Create backend/routes/wallets.js: Extract public API routes (GET /api/health, GET /api/wallets, GET /api/wallets/:address, POST /api/wallets, POST /api/wallets/:address/premium/access, GET /api/wallets/:address/premium) from server.js into a new Express Router module. Import all needed dependencies (Wallet model, formatWalletResponse, verifyX402Payment, requireAccess, constants, rateLimit). Export the router.",
     "Step 2 - Create backend/routes/admin.js: Extract admin API routes (POST /api/admin/wallets/:address/premium-forensics, PATCH /api/admin/wallets/:address/premium, GET /api/admin/audit) from server.js into a new Express Router module. Replace inline validation with calls to validatePremiumFields from botUtils.js (DRY fix - issue #6). Use async readline+createReadStream for audit log reading (issue #10). Import adminPremiumRateLimit, requireAccess, requireAdminAuth, writeAuditLog, hashIp, AUDIT_LOG_PATH, Wallet, formatWalletResponse, validatePremiumFields, constants.",

@@ -134,7 +134,10 @@ class PendingStore {
     const existing = this._store.get(key);
     if (existing) clearTimeout(existing.timerId);
 
-    const timerId = setTimeout(() => this._store.delete(key), this._ttlMs);
+    const timerId = setTimeout(() => {
+      process.stderr.write(`[PendingStore] pending data expired for key: ${key}\n`);
+      this._store.delete(key);
+    }, this._ttlMs);
     this._store.set(key, { value, timerId, createdAt: Date.now() });
   }
 

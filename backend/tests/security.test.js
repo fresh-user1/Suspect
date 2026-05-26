@@ -3373,7 +3373,7 @@ describe('37. formatWalletResponse — response utility', () => {
     });
 
     test('escapeHtml encodes all five HTML-special characters', () => {
-      expect(escapeHtml('& < > " \'')).toBe('&amp; &lt; &gt; &quot; &#039;');
+      expect(escapeHtml('& < > " \'')).toBe('&amp; &lt; &gt; &quot; &#x27;');
     });
 
     test('escapeHtml returns empty string for null', () => {

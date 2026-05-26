@@ -1,5 +1,7 @@
 'use strict';
 
+const { WALLET_ADDRESS_REGEX } = require('../constants');
+
 /**
  * HTML-encodes the five HTML-special characters so that API-supplied values
  * cannot inject markup when interpolated into template strings on the frontend.
@@ -15,7 +17,7 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+    .replace(/'/g, '&#x27;');
 }
 
 /**
@@ -108,9 +110,10 @@ function formatWalletResponse(wallet, options = {}) {
       escapedPremium.tokensCreated = tokensCreated.map(addr => {
         const rawAddr  = String(addr);
         const safeAddr = escapeHtml(rawAddr);
-        // Build the URL from the raw address so it is a valid URL;
-        // the address display field is HTML-escaped separately.
-        return { address: safeAddr, solscanLink: `https://solscan.io/token/${rawAddr}` };
+        const solscanLink = WALLET_ADDRESS_REGEX.test(rawAddr)
+          ? `https://solscan.io/token/${rawAddr}`
+          : '';
+        return { address: safeAddr, solscanLink };
       });
     } else {
       escapedPremium.tokensCreated = [];
