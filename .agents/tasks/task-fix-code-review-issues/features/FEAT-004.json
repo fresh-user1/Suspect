@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-004",
+  "type": "refactor",
+  "description": "Split frontend/index.html into external CSS and JS files, update CSP to remove 'unsafe-inline'",
+  "status": "pending",
+  "steps": [
+    "Step 1 - Create frontend/styles.css: Extract all content between <style> (line 49) and </style> (line 1263) from index.html into this new file.",
+    "Step 2 - Create frontend/app.js: Extract the main inline script block (lines 1552-2678 approximately - the large script block containing API_BASE_URL, escapeHtml, safeInnerHtml, loadWallets, form handling, theme toggle, hero canvas, etc.) into this new file. Keep the small theme-detection script (lines 1271-1278) as a separate tiny inline script OR move it to a separate frontend/theme-init.js file.",
+    "Step 3 - Update frontend/index.html: Replace the <style>...</style> block with `<link rel=\"stylesheet\" href=\"/styles.css\">`. Replace the large <script>...</script> block with `<script src=\"/app.js\"></script>`. For the small theme init script (6 lines), either keep it inline (with a note that it is intentionally inline for FOUC prevention) OR extract to frontend/theme-init.js and reference via script tag. Update the CSP meta tag to remove 'unsafe-inline' from both script-src and style-src, keeping just 'self' plus the CDN domains. If the theme-init script stays inline, we need 'unsafe-inline' for script-src still, so it must be extracted to theme-init.js.",
+    "Step 4 - Update the CSP meta tag: Change script-src from `'self' 'unsafe-inline' https://cdn.x402gateway.io` to `'self' https://cdn.x402gateway.io`. Change style-src from `'self' 'unsafe-inline' https://cdnjs.cloudflare.com` to `'self' https://cdnjs.cloudflare.com`.",
+    "Step 5 - Update frontend/tests/security.test.js: The CSP audit tests check the CSP meta tag content. Update test expectations: the tests should verify 'unsafe-inline' is NOT present in script-src and style-src. Also update the escapeHtml function replicated in the test to use &#x27; instead of &#039; to match the change made in response.js (if the frontend escapeHtml is also updated, update the test). Actually the frontend escapeHtml in app.js should also be updated to use &#x27;.",
+    "Step 6 - Update scripts/check-frontend-security.js if needed: This script reads frontend/index.html and checks for innerHTML patterns and SRI. Since the JS is now in app.js, the script might need to also check frontend/app.js. Update the HTML_PATH or add APP_JS_PATH to check both files."
+  ],
+  "acceptance_criteria": [
+    "frontend/styles.css contains all CSS previously in the <style> block",
+    "frontend/app.js contains all JS previously in the main <script> block",
+    "frontend/index.html links to external CSS and JS files",
+    "CSP meta tag does NOT contain 'unsafe-inline' in script-src or style-src",
+    "No inline <script> or <style> blocks remain in index.html (except possibly a tiny theme-init that is extracted to its own file)",
+    "Frontend tests pass: `cd /projects/sandbox/Suspect && npm run test:frontend`",
+    "scripts/check-frontend-security.js still functions (checks app.js if needed)"
+  ],
+  "verification": [
+    "Run `cd /projects/sandbox/Suspect && npm test` and confirm all tests pass"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

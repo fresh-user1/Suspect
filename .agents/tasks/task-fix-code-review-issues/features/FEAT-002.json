@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-002",
+  "type": "fix",
+  "description": "Fix critical security issues: timing-safe comparison, forensicNotes length limit, rate limiting on POST admin endpoint, and request body size limit",
+  "status": "pending",
+  "steps": [
+    "Step 1 - Timing-safe comparison fix in backend/server.js POST /api/admin/wallets/:address/premium-forensics: Replace the length-check + timingSafeEqual pattern with hash-based comparison: `const hash = (v) => crypto.createHash('sha256').update(v).digest(); if (!crypto.timingSafeEqual(hash(adminToken), hash(validAdminToken)))`. This is around line 1580 in server.js where it checks `tokenBuf.length !== validBuf.length`.",
+    "Step 2 - Timing-safe comparison fix in backend/middleware/requireAccess.js (telegram source around line 96): Replace the `aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf)` pattern with the same hash approach: `const hash = (v) => crypto.createHash('sha256').update(v).digest(); if (!crypto.timingSafeEqual(hash(tgToken), hash(configuredToken)))`.",
+    "Step 3 - Add forensicNotes length check (max 500 chars) in backend/botUtils.js validatePremiumFields(): In the `data.forensicNotes !== undefined` block, change the check from just `typeof data.forensicNotes !== 'string'` to also check `data.forensicNotes.length > 500`, with error message 'NOTES must be a string of max 500 characters'.",
+    "Step 4 - Add forensicNotes length check in backend/server.js POST /api/admin/wallets/:address/premium-forensics endpoint: In the inline validation for forensicNotes (around line 1590), add `forensicNotes.length > 500` to the condition.",
+    "Step 5 - Add forensicNotes length check in backend/server.js PATCH /api/admin/wallets/:address/premium endpoint: In the inline validation for forensicNotes (around line 1650), add `forensicNotes.length > 500` to the condition.",
+    "Step 6 - Add rate limiting to POST /api/admin/wallets/:address/premium-forensics: Add `adminPremiumRateLimit` middleware to this endpoint. Change `app.post('/api/admin/wallets/:address/premium-forensics', async (req, res) => {` to `app.post('/api/admin/wallets/:address/premium-forensics', adminPremiumRateLimit, async (req, res) => {`.",
+    "Step 7 - Add request body size limit: Change `app.use(express.json())` to `app.use(express.json({ limit: '50kb' }))` in backend/server.js.",
+    "Step 8 - Add `tokensCreated` and `crossProjectLinks` array length validation (max 50 entries each) in backend/botUtils.js validatePremiumFields(): After the existing array validation checks, add: if tokensCreated array length > 50, push error. Same for crossProjectLinks.",
+    "Step 9 - Add array max length validation in the Mongoose schema backend/models/Wallet.js: Add a second validator or modify existing ones on tokensCreated and crossProjectLinks to check `v.length <= 50`."
+  ],
+  "acceptance_criteria": [
+    "POST /api/admin/wallets/:address/premium-forensics uses hash-based timingSafeEqual comparison",
+    "requireAccess.js telegram token comparison uses hash-based approach",
+    "forensicNotes > 500 chars is rejected in validatePremiumFields, POST admin endpoint, and PATCH admin endpoint",
+    "POST /api/admin/wallets/:address/premium-forensics has adminPremiumRateLimit middleware",
+    "express.json() has { limit: '50kb' }",
+    "tokensCreated and crossProjectLinks arrays reject > 50 entries",
+    "All existing tests still pass"
+  ],
+  "verification": [
+    "Run `cd /projects/sandbox/Suspect && npm test` and confirm all tests pass"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}
