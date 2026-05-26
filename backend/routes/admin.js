@@ -79,6 +79,18 @@ module.exports = function createAdminRoutes({ Wallet, formatWalletResponse, vali
       ));
       await wallet.save();
 
+      writeAuditLog({
+        timestamp: new Date().toISOString(),
+        action: 'premium_update',
+        walletAddress: req.params.address,
+        caseNumber: wallet.caseNumber,
+        changedBy: { source: 'api', identifier: 'admin-secret' },
+        fieldsChanged: Object.keys(req.body).filter(k => req.body[k] !== undefined && ['addLiquidityValue', 'removeLiquidityValue', 'walletFunding', 'tokensCreated', 'forensicNotes', 'crossProjectLinks'].includes(k)),
+        before: {},
+        after: update,
+        ipHash: hashIp(req.ip)
+      });
+
       res.json({ success: true, premiumForensics: wallet.premiumForensics });
     } catch (err) {
       console.error('POST /api/admin/wallets/:address/premium-forensics error:', err.message);

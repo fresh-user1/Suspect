@@ -5,7 +5,16 @@
  *
  * Exports a factory function that receives dependencies and returns { routeCallback }.
  */
-module.exports = function createBotHandlers({ bot, chatId, Wallet, workflowState, pendingPremiumData, pendingPremiumEntry, pendingFieldEdit, pendingEditConfirm, pendingBulkEdit, pendingDelete, writeAuditLog, PREMIUM_WORKFLOW_FIELDS, WORKFLOW_FIELD_PROMPTS, checkAdminEditRateLimit, EDIT_RATE_LIMIT, CAMEL_TO_KEY, SENSITIVE_FIELDS, buildPremiumPreview, buildDeletePreview, buildEditCurrentValues, buildDiffPreview, buildBulkDiffPreview, CALLBACK, ARRAY_PREMIUM_FIELDS, validatePremiumFields }) {
+module.exports = function createBotHandlers(deps) {
+  const { bot, chatId, Wallet, workflowState, pendingPremiumData, pendingPremiumEntry, pendingFieldEdit, pendingEditConfirm, pendingBulkEdit, pendingDelete, writeAuditLog, PREMIUM_WORKFLOW_FIELDS, WORKFLOW_FIELD_PROMPTS, checkAdminEditRateLimit, EDIT_RATE_LIMIT, CAMEL_TO_KEY, SENSITIVE_FIELDS, buildPremiumPreview, buildDeletePreview, buildEditCurrentValues, buildDiffPreview, buildBulkDiffPreview, CALLBACK, ARRAY_PREMIUM_FIELDS, validatePremiumFields } = deps;
+
+  // Fail fast if critical dependencies are missing
+  const requiredDeps = ['bot', 'chatId', 'Wallet', 'workflowState', 'writeAuditLog', 'validatePremiumFields'];
+  for (const dep of requiredDeps) {
+    if (deps[dep] === undefined) {
+      throw new Error(`createBotHandlers: missing required dependency "${dep}"`);
+    }
+  }
 
   /**
    * handle: review:<walletId>
