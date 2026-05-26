@@ -1,5 +1,14 @@
 require('dotenv').config();
 
+// ── Pre-flight checks (BUG-005, BUG-006): fast-fail on missing critical env vars ──
+const REQUIRED_ENV = ['MONGODB_URI', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'];
+for (const key of REQUIRED_ENV) {
+  if (!process.env[key]) {
+    console.error(`FATAL: Required environment variable ${key} is not set. Exiting.`);
+    process.exit(1);
+  }
+}
+
 const crypto = require('crypto');
 const express = require('express');
 const mongoose = require('mongoose');
@@ -118,10 +127,11 @@ mongoose.connection.on('disconnected', () => {
 const bot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN, { polling: true });
 const chatId = process.env.TELEGRAM_CHAT_ID;
 
-// Track bot connection status (issue #15)
+// Track bot connection status (issue #15, BUG-009: recover on any successful event)
 let botConnected = true;
 bot.on('polling_error', () => { botConnected = false; });
 bot.on('message', () => { botConnected = true; });
+bot.on('callback_query', () => { botConnected = true; });
 
 const telegramAdminAuth = requireAdminAuth('telegram');
 
@@ -329,6 +339,23 @@ bot.on('callback_query', async (query) => {
 
 // Periodic cleanup
 setInterval(() => workflowState.cleanup(), 5 * 60 * 1000);
+
+/**
+ * ==========================
+ * PROCESS ERROR HANDLERS (BUG-002)
+ * ==========================
+ * Catch unhandled rejections and uncaught exceptions to prevent silent crashes.
+ * Log the error and trigger graceful shutdown so resources are cleaned up.
+ */
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[FATAL] Unhandled promise rejection:', reason);
+  gracefulShutdown('unhandledRejection');
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL] Uncaught exception:', err);
+  gracefulShutdown('uncaughtException');
+});
 
 /**
  * ==========================

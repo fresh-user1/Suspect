@@ -1,5 +1,7 @@
 'use strict';
 
+const mongoose = require('mongoose');
+
 /**
  * Telegram bot callback query handlers.
  *
@@ -16,11 +18,19 @@ module.exports = function createBotHandlers(deps) {
     }
   }
 
+  // BUG-010: Validate MongoDB ObjectId format before calling findById
+  function isValidObjectId(id) {
+    return mongoose.Types.ObjectId.isValid(id) && String(new mongoose.Types.ObjectId(id)) === id;
+  }
+
   /**
    * handle: review:<walletId>
    */
   async function handleReview(query, parts) {
     const walletId = parts.slice(1).join(':');
+    if (!isValidObjectId(walletId)) {
+      return bot.answerCallbackQuery(query.id, { text: '❌ Invalid wallet ID.' });
+    }
     const wallet = await Wallet.findById(walletId);
     if (!wallet) {
       return bot.answerCallbackQuery(query.id, { text: '❌ Wallet not found.' });
@@ -44,6 +54,9 @@ module.exports = function createBotHandlers(deps) {
    */
   async function handleReject(query, parts) {
     const walletId = parts.slice(1).join(':');
+    if (!isValidObjectId(walletId)) {
+      return bot.answerCallbackQuery(query.id, { text: '❌ Invalid wallet ID.' });
+    }
     const wallet = await Wallet.findById(walletId);
     if (!wallet) {
       return bot.answerCallbackQuery(query.id, { text: '❌ Wallet not found.' });
@@ -60,6 +73,9 @@ module.exports = function createBotHandlers(deps) {
    */
   async function handleVerify(query, parts) {
     const walletId = parts.slice(1).join(':');
+    if (!isValidObjectId(walletId)) {
+      return bot.answerCallbackQuery(query.id, { text: '❌ Invalid wallet ID.' });
+    }
     const wallet = await Wallet.findById(walletId);
     if (!wallet) {
       return bot.answerCallbackQuery(query.id, { text: '❌ Wallet not found.' });
@@ -90,6 +106,9 @@ module.exports = function createBotHandlers(deps) {
    */
   async function handleSetPremium(query, parts) {
     const walletId = parts.slice(1).join(':');
+    if (!isValidObjectId(walletId)) {
+      return bot.answerCallbackQuery(query.id, { text: '❌ Invalid wallet ID.' });
+    }
     const wallet = await Wallet.findById(walletId);
     if (!wallet) return bot.answerCallbackQuery(query.id, { text: '❌ Wallet not found.' });
 
@@ -105,6 +124,9 @@ module.exports = function createBotHandlers(deps) {
    */
   async function handlePremiumAdd(query, parts) {
     const walletId = parts.slice(2).join(':');
+    if (!isValidObjectId(walletId)) {
+      return bot.answerCallbackQuery(query.id, { text: '❌ Invalid wallet ID.' });
+    }
     const wallet = await Wallet.findById(walletId);
     if (!wallet) {
       return bot.answerCallbackQuery(query.id, { text: '❌ Wallet not found.' });
@@ -149,6 +171,9 @@ module.exports = function createBotHandlers(deps) {
     const fieldName = parts[2];
     const walletId  = parts.slice(3).join(':');
 
+    if (!isValidObjectId(walletId)) {
+      return bot.answerCallbackQuery(query.id, { text: '❌ Invalid wallet ID.' });
+    }
     const wallet = await Wallet.findById(walletId).select('+premiumForensics');
     if (!wallet) {
       return bot.answerCallbackQuery(query.id, { text: '❌ Wallet not found.' });
@@ -392,10 +417,13 @@ module.exports = function createBotHandlers(deps) {
       for (const field of PREMIUM_WORKFLOW_FIELDS) {
         wallet.premiumForensics[field] = undefined;
       }
+      // BUG-007: Also clear updatedAt to avoid stale metadata
+      wallet.premiumForensics.updatedAt = undefined;
     }
     await wallet.save();
 
-    await writeAuditLog({
+    // BUG-001: writeAuditLog is fire-and-forget (callback-based), do not await
+    writeAuditLog({
       action:        'premium_delete',
       walletAddress,
       caseNumber,
