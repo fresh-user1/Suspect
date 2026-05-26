@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Create comprehensive penetration test suite at backend/tests/penetration.test.js that tests for real vulnerabilities and edge cases beyond what security.test.js already covers. Focus on attack vectors that may still exist despite existing controls.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create backend/tests/penetration.test.js following the same buildTestApp() pattern used in backend/tests/security.test.js",
     "Section 1: NoSQL Injection Testing - Test MongoDB operator injection via query params (?$gt, ?$regex, etc.), test walletAddress param with $ne/$gt operators, test req.body fields with object payloads ({$gt: ''}), test prototype pollution via __proto__/constructor in request body",
