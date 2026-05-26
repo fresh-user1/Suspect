@@ -40,13 +40,19 @@ const premiumForensicsSchema = new mongoose.Schema({
   tokensCreated: {
     type: [String],
     default: [],
-    validate: { validator: v => v.every(validateSolanaBase58), message: 'Invalid token address' }
+    validate: {
+      validator: v => v.length <= 50 && v.every(validateSolanaBase58),
+      message: 'Invalid token address or too many entries (max 50)'
+    }
   },
   forensicNotes:  { type: String, default: null, maxlength: 500 },
   crossProjectLinks: {
     type: [String],
     default: [],
-    validate: { validator: v => v.every(validateSolanaBase58), message: 'Invalid wallet address' }
+    validate: {
+      validator: v => v.length <= 50 && v.every(validateSolanaBase58),
+      message: 'Invalid wallet address or too many entries (max 50)'
+    }
   },
   updatedAt: { type: Date, default: null }
 }, { _id: false });
