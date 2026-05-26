@@ -83,7 +83,14 @@ function fetchJson(url) {
         return reject(new Error(`HTTP ${res.statusCode} from ${url}`));
       }
       let data = '';
-      res.on('data', (chunk) => { data += chunk; });
+      const MAX_BODY_SIZE = 1024 * 1024; // 1MB max response (BUG-008)
+      res.on('data', (chunk) => {
+        data += chunk;
+        if (data.length > MAX_BODY_SIZE) {
+          res.destroy();
+          reject(new Error(`Response body exceeds ${MAX_BODY_SIZE} bytes from ${url}`));
+        }
+      });
       res.on('end', () => {
         try { resolve(JSON.parse(data)); }
         catch { reject(new Error(`Invalid JSON from ${url}`)); }

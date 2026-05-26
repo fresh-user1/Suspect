@@ -349,52 +349,56 @@ module.exports = function setupBotWorkflows(deps) {
     });
   }
 
-  // ── Single message dispatcher (issue #9) ────────────────────────────────────
+  // ── Single message dispatcher (issue #9, BUG-003: top-level try/catch) ─────
   bot.on('message', async (msg) => {
-    if (!isAdminChat(msg)) return;
-    if (!msg.text) return;
+    try {
+      if (!isAdminChat(msg)) return;
+      if (!msg.text) return;
 
-    const text = msg.text.trim();
+      const text = msg.text.trim();
 
-    // Priority 1: Active workflow (premium_add multi-step)
-    const state = workflowState.get(String(msg.chat.id));
-    if (state && state.workflow === 'premium_add') {
-      if (text === '/cancel') return; // handled by onText
-      await handleWorkflowStep(msg, state);
-      return;
-    }
-
-    // Priority 2: Pending field edit
-    if (pendingFieldEdit.get(String(msg.chat.id)) && !text.startsWith('/')) {
-      await handleFieldEditInput(msg);
-      return;
-    }
-
-    // Priority 3: NEW_VALUES: format
-    if (text.startsWith('NEW_VALUES:')) {
-      await handleBulkNewValues(msg);
-      return;
-    }
-
-    // Priority 4: Structured premium format (after pendingPremiumEntry is active)
-    const pending = pendingPremiumEntry.get(String(msg.chat.id));
-    if (pending) {
-      const hasFormatKey = Object.keys(PREMIUM_INPUT_KEYS).some(k => msg.text.includes(k + ':'));
-      if (hasFormatKey) {
-        await handleStructuredPremiumInput(msg, pending);
+      // Priority 1: Active workflow (premium_add multi-step)
+      const state = workflowState.get(String(msg.chat.id));
+      if (state && state.workflow === 'premium_add') {
+        if (text === '/cancel') return; // handled by onText
+        await handleWorkflowStep(msg, state);
         return;
       }
-    }
 
-    // Priority 5: Legacy format detection
-    if (msg.text.includes('AddLiquidityValue') && msg.text.includes('WalletId')) {
-      await handleLegacyPremiumInput(msg);
-      return;
-    }
+      // Priority 2: Pending field edit
+      if (pendingFieldEdit.get(String(msg.chat.id)) && !text.startsWith('/')) {
+        await handleFieldEditInput(msg);
+        return;
+      }
 
-    if (msg.text.includes('LiquidityBefore')) {
-      await handleLegacyForensicInput(msg);
-      return;
+      // Priority 3: NEW_VALUES: format
+      if (text.startsWith('NEW_VALUES:')) {
+        await handleBulkNewValues(msg);
+        return;
+      }
+
+      // Priority 4: Structured premium format (after pendingPremiumEntry is active)
+      const pending = pendingPremiumEntry.get(String(msg.chat.id));
+      if (pending) {
+        const hasFormatKey = Object.keys(PREMIUM_INPUT_KEYS).some(k => msg.text.includes(k + ':'));
+        if (hasFormatKey) {
+          await handleStructuredPremiumInput(msg, pending);
+          return;
+        }
+      }
+
+      // Priority 5: Legacy format detection
+      if (msg.text.includes('AddLiquidityValue') && msg.text.includes('WalletId')) {
+        await handleLegacyPremiumInput(msg);
+        return;
+      }
+
+      if (msg.text.includes('LiquidityBefore')) {
+        await handleLegacyForensicInput(msg);
+        return;
+      }
+    } catch (err) {
+      console.error('[bot] message dispatcher error:', err);
     }
   });
 
