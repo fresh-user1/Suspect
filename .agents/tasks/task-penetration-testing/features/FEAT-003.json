@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "docs",
   "description": "Create comprehensive penetration test report at docs/PENTEST_REPORT.md following professional penetration testing report format. The report should document real findings discovered during code analysis, categorized by severity.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create docs/PENTEST_REPORT.md with professional pentest report structure",
     "Executive Summary section: brief overview of scope, methodology (white-box code review + automated testing), and overall security posture assessment",
