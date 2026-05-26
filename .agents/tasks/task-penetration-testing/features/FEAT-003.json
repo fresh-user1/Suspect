@@ -1,0 +1,33 @@
+{
+  "id": "FEAT-003",
+  "type": "docs",
+  "description": "Create comprehensive penetration test report at docs/PENTEST_REPORT.md following professional penetration testing report format. The report should document real findings discovered during code analysis, categorized by severity.",
+  "status": "completed",
+  "steps": [
+    "Create docs/PENTEST_REPORT.md with professional pentest report structure",
+    "Executive Summary section: brief overview of scope, methodology (white-box code review + automated testing), and overall security posture assessment",
+    "Scope & Methodology section: list all endpoints tested, tools used (supertest, manual code review), testing approach (OWASP Top 10, OWASP API Security Top 10)",
+    "Findings section organized by severity (Critical, High, Medium, Low, Informational). For each finding include: ID, Title, Severity, CVSS estimate, OWASP Category, Description, Affected Component, Evidence/PoC code, Impact statement, Remediation recommendation. Analyze the actual code to identify real vulnerabilities:",
+    "CRITICAL findings to document: (1) POST /api/admin/wallets/:address/premium-forensics uses direct Buffer comparison for admin secret (NOT timingSafeEqual on the raw value - it hashes first with SHA-256, which IS timing safe, so actually verify this is secure), (2) Check if there's any path where premiumForensics could leak without payment",
+    "HIGH findings to document: (1) ReDoS potential in LIQUIDITY_VALUE_REGEX if crafted input is used, (2) In-memory workflow state (PendingStore) has no maximum size limit - an attacker flooding the bot could cause memory exhaustion, (3) The admin POST endpoint at /api/admin/wallets/:address/premium-forensics does NOT use requireAccess middleware - it uses its own inline auth check with ADMIN_SECRET, which is a separate code path from the PATCH endpoint, (4) Audit log reading in GET /api/admin/audit reads the entire file into memory - large log files could cause OOM",
+    "MEDIUM findings to document: (1) trust proxy set to 1 but in non-Cloudflare deployments X-Forwarded-For can be spoofed to bypass rate limiting, (2) No CSRF protection on state-changing POST/PATCH endpoints (relies on CORS which can be bypassed in certain browser scenarios), (3) CORS allows requests with no Origin header (server returns callback(null, true) for !origin), (4) The formatWalletResponse does HTML escaping but the premium/access endpoint returns raw forensic data without going through formatWalletResponse, (5) No request body schema validation beyond field-level checks - extra unexpected fields are silently accepted",
+    "LOW findings to document: (1) Health endpoint exposes internal state (db connection status, bot connection status), (2) Error messages vary between auth failures which could aid enumeration (402 vs 403 difference reveals which auth method was attempted), (3) No Referrer-Policy header set by backend (relies on frontend meta tag), (4) Security log and audit log have no rotation mechanism - disk exhaustion risk over time, (5) Rate limit does not distinguish between authenticated and unauthenticated requests",
+    "INFORMATIONAL findings to document: (1) Dependencies should be audited (check package.json for known vulnerable versions), (2) No request ID/correlation for tracing, (3) Graceful shutdown timeout of 10 seconds may be too generous under DDoS, (4) Bot polling errors silently set botConnected=false without alerting, (5) JWKS cache TTL of 1 hour means a compromised key takes up to 1 hour to be rejected after rotation",
+    "Summary Table: create a table with columns (ID, Title, Severity, Status, OWASP Category)",
+    "Recommendations section: prioritized list of remediation steps grouped by effort (quick wins, medium effort, architectural changes)",
+    "Appendix: test execution results summary, tools and versions used, tester information"
+  ],
+  "acceptance_criteria": [
+    "docs/PENTEST_REPORT.md exists with complete professional pentest report structure",
+    "Report contains Executive Summary, Scope & Methodology, Findings (by severity), Summary Table, and Recommendations",
+    "Each finding has ID, Title, Severity, Description, Evidence/PoC, Impact, and Remediation",
+    "Findings are grounded in actual code analysis (reference specific file:line where applicable)",
+    "Report distinguishes between confirmed vulnerabilities and potential risks",
+    "Recommendations are actionable and prioritized"
+  ],
+  "verification": [
+    "Verify docs/PENTEST_REPORT.md exists and contains all required sections by checking file content"
+  ],
+  "blocked_reason": null,
+  "findings": "Created docs/PENTEST_REPORT.md (1243 lines) with full professional pentest report structure. Contains 18 findings: 0 critical, 3 high (PendingStore exhaustion, audit log DoS, inconsistent auth path), 5 medium (XFF bypass, CORS null origin, no CSRF, unescaped premium data x2), 5 low (health info leak, error enumeration, no log rotation x2, no HTML check on notes), 5 informational (dep audit, no request ID, JWKS TTL, shutdown timeout, bot silent failure). All findings reference actual file:line numbers. Summary table and prioritized recommendations included."
+}

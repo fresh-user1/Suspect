@@ -1,0 +1,33 @@
+{
+  "project_type": "Express.js + MongoDB + Telegram Bot backend with static HTML/CSS/JS frontend - forensic wallet risk intelligence platform for Solana",
+  "language": "JavaScript (CommonJS)",
+  "build_system": "npm workspaces (root package.json with backend/ and frontend/ workspaces)",
+  "test_framework": "Jest 30 with supertest 7 for HTTP testing. Tests in backend/tests/ use a buildTestApp() pattern that creates lightweight Express apps mimicking production middleware.",
+  "build_command": "npm install (from workspace root)",
+  "test_command": "npm test (runs both backend and frontend tests)",
+  "verification_instructions": "Run `npm test` from workspace root. Backend tests use `jest --testPathPatterns=tests/`. All tests must pass.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "1. npm install from /projects/sandbox/Suspect",
+  "environment_constraints": "OPEN_INTERNET network mode - full access. No MongoDB running locally (tests use mocked Express apps, not real DB). No .env file needed for testing since tests mock middleware behavior.",
+  "contribution_requirements": "Tests follow existing patterns in security.test.js - use buildTestApp() factory for HTTP tests, use supertest for requests, group tests in describe blocks numbered sequentially.",
+  "key_patterns": "1. buildTestApp() factory creates test Express apps with configurable secrets. 2. Real middleware (verifyX402Payment, requireAdminAuth) tested with injected JWKS/price caches. 3. Constants shared from constants.js. 4. Validation uses regex patterns (WALLET_ADDRESS_REGEX, TX_HASH_REGEX, LIQUIDITY_VALUE_REGEX). 5. Admin auth has dual path: telegram token OR JWT+JWKS+wallet whitelist. 6. Premium data gated by select:false in Mongoose + explicit .select('+premiumForensics'). 7. Rate limiting via express-rate-limit. 8. HTML escaping in response formatting (deepEscape).",
+  "relevant_files": [
+    "backend/tests/security.test.js",
+    "backend/server.js",
+    "backend/routes/wallets.js",
+    "backend/routes/admin.js",
+    "backend/middleware/verifyX402Payment.js",
+    "backend/middleware/requireAdminAuth.js",
+    "backend/middleware/requireAccess.js",
+    "backend/models/Wallet.js",
+    "backend/constants.js",
+    "backend/utils/response.js",
+    "backend/auditLog.js",
+    "backend/botUtils.js",
+    "backend/utils/workflowState.js",
+    "backend/package.json",
+    "SECURITY.md",
+    "docs/ADMIN_PREMIUM_CHEATSHEET.md"
+  ],
+  "directory_structure": "backend/ - Express server with routes/, middleware/, models/, utils/, bot/, tests/, logs/, scripts/. frontend/ - static HTML/JS/CSS with tests/. docs/ - admin documentation. scripts/ - security check utilities."
+}
