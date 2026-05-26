@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "refactor",
   "description": "Refactor monolithic server.js into modular files: routes/wallets.js, routes/admin.js, bot/handlers.js, bot/workflows.js. Also fix DRY violations, chatId consistency, message handler ordering, async audit log reading, solscanLink validation, graceful shutdown, PendingStore expiry logging, trust proxy documentation, and escapeHtml entity fix.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Step 1 - Create backend/routes/wallets.js: Extract public API routes (GET /api/health, GET /api/wallets, GET /api/wallets/:address, POST /api/wallets, POST /api/wallets/:address/premium/access, GET /api/wallets/:address/premium) from server.js into a new Express Router module. Import all needed dependencies (Wallet model, formatWalletResponse, verifyX402Payment, requireAccess, constants, rateLimit). Export the router.",
     "Step 2 - Create backend/routes/admin.js: Extract admin API routes (POST /api/admin/wallets/:address/premium-forensics, PATCH /api/admin/wallets/:address/premium, GET /api/admin/audit) from server.js into a new Express Router module. Replace inline validation with calls to validatePremiumFields from botUtils.js (DRY fix - issue #6). Use async readline+createReadStream for audit log reading (issue #10). Import adminPremiumRateLimit, requireAccess, requireAdminAuth, writeAuditLog, hashIp, AUDIT_LOG_PATH, Wallet, formatWalletResponse, validatePremiumFields, constants.",
@@ -33,5 +33,5 @@
     "Run `cd /projects/sandbox/Suspect && npm test` and confirm all tests pass"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All 681 tests pass (474 backend + 207 frontend). server.js reduced from 1786 lines to ~250 lines. Updated backend test expectation for escapeHtml entity change (&#039; -> &#x27;). The frontend has its own escapeHtml with the old entity which was not changed per task scope. Admin route validation now uses validatePremiumFields from botUtils.js, which produces slightly different error messages (short key names like ADD_LIQ) compared to the old inline validation, but the test suite uses its own inline validation in the test Express app so tests are unaffected."
 }
