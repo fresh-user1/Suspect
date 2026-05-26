@@ -30,6 +30,7 @@ Suspected.dev is a forensic wallet risk intelligence platform that tracks suspic
 - **Telegram Admin Bot** - Multi-step workflow for analysts to manage cases, add/edit/delete premium data
 - **Audit Trail** - Append-only JSON log of all admin actions with hashed IPs
 - **Dual Admin Auth** - Telegram token + JWT/JWKS wallet whitelist for admin operations
+- **Process Resilience** - Graceful shutdown, unhandled rejection recovery, env var pre-flight checks
 
 ---
 
@@ -38,13 +39,13 @@ Suspected.dev is a forensic wallet risk intelligence platform that tracks suspic
 ```
 suspect/
   backend/
-    server.js             Entry point, middleware, graceful shutdown
+    server.js             Entry point, middleware, graceful shutdown, process handlers
     routes/
       wallets.js          Public API (list, detail, submit, premium unlock)
       admin.js            Admin API (premium CRUD, audit log)
     bot/
-      handlers.js         Telegram callback query handlers
-      workflows.js        Message dispatcher + multi-step premium workflows
+      handlers.js         Telegram callback query handlers (ObjectId-validated)
+      workflows.js        Single message dispatcher + multi-step premium workflows
     middleware/
       requireAccess.js    Unified access control (public/premium/admin)
       requireAdminAuth.js Legacy admin auth (API + Telegram)
@@ -57,14 +58,20 @@ suspect/
     botUtils.js           Validation, formatting, constants for bot
     auditLog.js           Append-only audit logging utility
     constants.js          Shared regex patterns and limits
+    tests/
+      security.test.js    Security control tests (474 tests)
+      penetration.test.js Penetration test suite (77 tests)
+      frontend-xss.test.js XSS prevention tests
   frontend/
-    index.html            HTML structure
+    index.html            HTML structure (CSP hardened, no unsafe-inline)
     styles.css            Extracted stylesheet
     app.js                Application logic
     theme-init.js         Theme persistence (prevents FOUC)
+    tests/                Frontend security + accessibility tests (209 tests)
   scripts/
     check-frontend-security.js  Pre-deploy security checks
   docs/
+    PENTEST_REPORT.md     Comprehensive penetration test report (18 findings)
     ADMIN_PREMIUM_CHEATSHEET.md
     PREMIUM_CONFLICT_ANALYSIS.md
   SECURITY.md             Security review checklist
@@ -107,6 +114,11 @@ npm start
 
 The server starts on `http://localhost:3000` by default.
 
+The server will **exit immediately** if any of the following required environment variables are missing:
+- `MONGODB_URI`
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
+
 ---
 
 ## Environment Variables
@@ -135,7 +147,7 @@ Create a `.env` file in the `backend/` directory:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/health` | Health check (DB + bot status) |
+| `GET` | `/api/health` | Health check (DB + bot connectivity status) |
 | `GET` | `/api/wallets` | List verified wallets (paginated) |
 | `GET` | `/api/wallets/:address` | Wallet detail (add `?include=premium` with x402 payment) |
 | `POST` | `/api/wallets` | Submit a new report |
@@ -162,6 +174,10 @@ Create a `.env` file in the `backend/` directory:
 | All `/api/*` | 100 requests / 15 min per IP |
 | `POST /api/wallets` | 5 requests / 15 min per IP |
 | Admin premium updates | 20 requests / hour per admin token |
+
+### Request Body Limit
+
+All JSON request bodies are limited to **50KB** (`express.json({ limit: '50kb' })`).
 
 ---
 
@@ -209,26 +225,32 @@ npm run security:check
 ### Test Coverage
 
 - **Backend**: 474 tests (security, validation, middleware, API)
+- **Penetration**: 77 tests (OWASP categories, attack vectors)
 - **Frontend**: 209 tests (XSS prevention, CSP, accessibility, input sanitization)
+- **Total**: 760 tests
 
 ---
 
 ## Security
 
 See [SECURITY.md](./SECURITY.md) for the complete security review checklist.
+See [docs/PENTEST_REPORT.md](./docs/PENTEST_REPORT.md) for the full penetration test report.
 
 ### Key Security Controls
 
-- **Content Security Policy** - Strict CSP without `'unsafe-inline'`, external scripts/styles only from allowlisted CDNs
-- **Subresource Integrity** - All CDN resources verified with SRI hashes
-- **Input Validation** - Strict regex patterns for Solana addresses, transaction hashes, and all user inputs
-- **XSS Prevention** - Server-side HTML escaping via `escapeHtml()` on all API responses
-- **Timing-Safe Auth** - SHA-256 hash comparison prevents timing attacks
-- **Rate Limiting** - Global + per-endpoint rate limits
+- **Content Security Policy** - Strict CSP without `'unsafe-inline'`, external scripts/styles only from allowlisted CDNs with SRI
+- **Input Validation** - Strict regex patterns for Solana addresses, transaction hashes, and all user inputs; max 50 entries for array fields
+- **XSS Prevention** - Server-side HTML escaping via `escapeHtml()` on all API responses; `&#x27;` encoding
+- **Timing-Safe Auth** - SHA-256 hash comparison prevents timing attacks on all token checks
+- **Rate Limiting** - Global + per-endpoint rate limits with hashed key generation
 - **Audit Logging** - All admin actions logged with before/after diffs and hashed IPs
 - **Privacy** - PII never stored, IPs hashed in logs, raw tokens never logged
 - **CORS** - Restricted to configured origins
-- **Graceful Shutdown** - Clean resource cleanup on SIGTERM/SIGINT
+- **Graceful Shutdown** - Clean resource cleanup on SIGTERM/SIGINT with 10s timeout
+- **Process Resilience** - `unhandledRejection` and `uncaughtException` handlers trigger graceful shutdown
+- **ObjectId Validation** - All Telegram bot `findById` calls validate ObjectId format before DB query
+- **Env Pre-flight** - Server exits immediately on missing critical environment variables
+- **Response Body Limit** - External HTTP fetches limited to 1MB to prevent memory exhaustion
 
 ### Reporting Vulnerabilities
 
@@ -257,6 +279,15 @@ Client -> Cloudflare -> nginx -> Node.js (port 3000)
                                     |-> x402gateway.io (JWKS)
                                     |-> CoinGecko (SOL/USD oracle)
 ```
+
+### Process Error Handling
+
+The server registers handlers for:
+- `SIGTERM` / `SIGINT` - Graceful shutdown (stop polling, close DB, drain HTTP)
+- `unhandledRejection` - Log fatal error, trigger graceful shutdown
+- `uncaughtException` - Log fatal error, trigger graceful shutdown
+
+A 10-second force-exit timeout ensures the process terminates even if cleanup stalls.
 
 ---
 
