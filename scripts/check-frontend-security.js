@@ -38,6 +38,7 @@ const path = require('path');
 // ── Configuration ─────────────────────────────────────────────────────────────
 
 const HTML_PATH = path.resolve(__dirname, '../frontend/index.html');
+const APP_JS_PATH = path.resolve(__dirname, '../frontend/app.js');
 
 // Functions whose return values are considered safe for innerHTML.
 // createWalletRow() wraps every API-sourced field in escapeHtml() internally.
@@ -77,6 +78,10 @@ if (!fs.existsSync(HTML_PATH)) {
 const source = fs.readFileSync(HTML_PATH, 'utf-8');
 const lines  = source.split('\n');
 
+// Also read app.js for innerHTML checks (JS was extracted from index.html)
+const appJsSource = fs.existsSync(APP_JS_PATH) ? fs.readFileSync(APP_JS_PATH, 'utf-8') : '';
+const appJsLines  = appJsSource.split('\n');
+
 let totalFailures = 0;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -93,15 +98,15 @@ heading('Check 1 — innerHTML assignments without escapeHtml() wrapper');
  * The scan tracks `${}` nesting depth so it doesn't stop at a backtick that
  * is inside an interpolated expression.
  */
-function collectTemplateLiteral(lineIdx) {
-    const startCol = lines[lineIdx].indexOf('`');
+function collectTemplateLiteral(lineIdx, sourceLines) {
+    const startCol = sourceLines[lineIdx].indexOf('`');
     if (startCol === -1) return { block: '', endLine: lineIdx };
 
     let block  = '';
     let depth  = 0; // depth of ${} nesting (0 = still inside the template)
 
-    for (let i = lineIdx; i < lines.length; i++) {
-        const seg = (i === lineIdx) ? lines[i].slice(startCol) : lines[i];
+    for (let i = lineIdx; i < sourceLines.length; i++) {
+        const seg = (i === lineIdx) ? sourceLines[i].slice(startCol) : sourceLines[i];
         block += (block ? '\n' : '') + seg;
 
         // Walk character-by-character from just after the opening backtick
@@ -120,7 +125,7 @@ function collectTemplateLiteral(lineIdx) {
     }
 
     // Unterminated template — return whatever was collected
-    return { block, endLine: lines.length - 1 };
+    return { block, endLine: sourceLines.length - 1 };
 }
 
 /**
@@ -158,73 +163,88 @@ function extractInterpolations(block) {
     return results;
 }
 
-const inlineIssues = [];
+/**
+ * Scan a set of source lines for unsafe innerHTML assignments.
+ * Returns an array of { lineNum, trimmed, unsafeExprs } objects.
+ */
+function findInlineIssues(sourceLines) {
+    const issues = [];
 
-let i = 0;
-while (i < lines.length) {
-    const line    = lines[i];
-    const lineNum = i + 1;
-    const trimmed = line.trim();
+    let i = 0;
+    while (i < sourceLines.length) {
+        const line    = sourceLines[i];
+        const lineNum = i + 1;
+        const trimmed = line.trim();
 
-    // Skip lines suppressed by the // sc-ok annotation
-    if (trimmed.includes('// sc-ok')) { i++; continue; }
+        // Skip lines suppressed by the // sc-ok annotation
+        if (trimmed.includes('// sc-ok')) { i++; continue; }
 
-    // Skip comment-only lines (JSDoc / single-line / block-comment continuation)
-    if (trimmed.startsWith('//') ||
-        trimmed.startsWith('*')  ||
-        trimmed.startsWith('/*')) {
-        i++;
-        continue;
-    }
-
-    // Detect .innerHTML = <assignment> (not == comparison, not reading into a var)
-    if (!/\.innerHTML\s*=[^=]/.test(line)) { i++; continue; }
-
-    // Confirm the assignment operator comes AFTER .innerHTML
-    // (eliminates "const x = el.innerHTML;" reads)
-    const writeMatch = line.match(/\w[\w.]*\.innerHTML\s*=[^=]\s*(.*)/);
-    if (!writeMatch) { i++; continue; }
-
-    const rhs = writeMatch[1].trim();
-
-    // ── Safe: empty-string clear (.innerHTML = '' / "" / ``) ─────────────────
-    // Use a backreference (\1) to ensure the opening and closing quotes match.
-    if (/^(['"`])\1\s*[;,]?\s*$/.test(rhs)) { i++; continue; }
-
-    // ── Safe: static string literal (no template interpolation) ──────────────
-    if ((rhs.startsWith("'") || rhs.startsWith('"')) && !rhs.includes('${')) {
-        i++;
-        continue;
-    }
-
-    // ── Template literal (may span multiple lines) ────────────────────────────
-    if (rhs.startsWith('`')) {
-        const { block, endLine } = collectTemplateLiteral(i);
-        const expressions        = extractInterpolations(block);
-        const unsafeExprs        = expressions.filter(expr => !SAFE_WRAPPERS.test(expr));
-
-        if (unsafeExprs.length > 0) {
-            inlineIssues.push({ lineNum, trimmed, unsafeExprs });
+        // Skip comment-only lines (JSDoc / single-line / block-comment continuation)
+        if (trimmed.startsWith('//') ||
+            trimmed.startsWith('*')  ||
+            trimmed.startsWith('/*')) {
+            i++;
+            continue;
         }
 
-        i = endLine + 1;
-        continue;
+        // Detect .innerHTML = <assignment> (not == comparison, not reading into a var)
+        if (!/\.innerHTML\s*=[^=]/.test(line)) { i++; continue; }
+
+        // Confirm the assignment operator comes AFTER .innerHTML
+        // (eliminates "const x = el.innerHTML;" reads)
+        const writeMatch = line.match(/\w[\w.]*\.innerHTML\s*=[^=]\s*(.*)/);
+        if (!writeMatch) { i++; continue; }
+
+        const rhs = writeMatch[1].trim();
+
+        // ── Safe: empty-string clear (.innerHTML = '' / "" / ``) ─────────────────
+        // Use a backreference (\1) to ensure the opening and closing quotes match.
+        if (/^(['"`])\1\s*[;,]?\s*$/.test(rhs)) { i++; continue; }
+
+        // ── Safe: static string literal (no template interpolation) ──────────────
+        if ((rhs.startsWith("'") || rhs.startsWith('"')) && !rhs.includes('${')) {
+            i++;
+            continue;
+        }
+
+        // ── Template literal (may span multiple lines) ────────────────────────────
+        if (rhs.startsWith('`')) {
+            const { block, endLine } = collectTemplateLiteral(i, sourceLines);
+            const expressions        = extractInterpolations(block);
+            const unsafeExprs        = expressions.filter(expr => !SAFE_WRAPPERS.test(expr));
+
+            if (unsafeExprs.length > 0) {
+                issues.push({ lineNum, trimmed, unsafeExprs });
+            }
+
+            i = endLine + 1;
+            continue;
+        }
+
+        // ── Variable / expression assignment ─────────────────────────────────────
+        if (!SAFE_WRAPPERS.test(rhs) && !SAFE_WRAPPERS.test(line)) {
+            issues.push({ lineNum, trimmed, unsafeExprs: [rhs.replace(/;$/, '')] });
+        }
+
+        i++;
     }
 
-    // ── Variable / expression assignment ─────────────────────────────────────
-    if (!SAFE_WRAPPERS.test(rhs) && !SAFE_WRAPPERS.test(line)) {
-        inlineIssues.push({ lineNum, trimmed, unsafeExprs: [rhs.replace(/;$/, '')] });
-    }
-
-    i++;
+    return issues;
 }
+
+const htmlIssues  = findInlineIssues(lines);
+const appJsIssues = findInlineIssues(appJsLines);
+const inlineIssues = [
+    ...htmlIssues.map(issue => ({ ...issue, file: 'index.html' })),
+    ...appJsIssues.map(issue => ({ ...issue, file: 'app.js' })),
+];
 
 if (inlineIssues.length === 0) {
     logPass('No unsafe innerHTML assignments detected.');
 } else {
     totalFailures += inlineIssues.length;
-    inlineIssues.forEach(({ lineNum, trimmed, unsafeExprs }) => {
-        logFail(`Line ${lineNum}: ${trimmed}`);
+    inlineIssues.forEach(({ lineNum, trimmed, unsafeExprs, file }) => {
+        logFail(`${file} Line ${lineNum}: ${trimmed}`);
         unsafeExprs.forEach(e => logDetail(`Unescaped expression: \${${e}}`));
     });
 }
