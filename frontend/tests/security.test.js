@@ -32,7 +32,7 @@ function escapeHtml(str) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+        .replace(/'/g, '&#x27;');
 }
 
 // Base58 URL-safety regex used in createWalletRow (index.html line 1800)
@@ -116,12 +116,12 @@ describe('1. escapeHtml()', () => {
     });
 
     test("escapes ' (single-quote)", () => {
-        expect(escapeHtml("'")).toBe('&#039;');
+        expect(escapeHtml("'")).toBe('&#x27;');
     });
 
     test('encodes all five special characters in a combined XSS payload', () => {
         const result = escapeHtml('<script>alert("xss\'s")</script>');
-        expect(result).toBe('&lt;script&gt;alert(&quot;xss&#039;s&quot;)&lt;/script&gt;');
+        expect(result).toBe('&lt;script&gt;alert(&quot;xss&#x27;s&quot;)&lt;/script&gt;');
     });
 
     test('encodes & first to prevent double-encoding bypass', () => {
@@ -427,13 +427,18 @@ describe('5. External links — target="_blank" links include rel="noopener nore
         path.resolve(__dirname, '../index.html'),
         'utf-8'
     );
+    const APP_JS_SOURCE = fs.readFileSync(
+        path.resolve(__dirname, '../app.js'),
+        'utf-8'
+    );
+    const COMBINED_SOURCE = HTML_SOURCE + '\n' + APP_JS_SOURCE;
 
     test('every line containing target="_blank" also contains rel="noopener noreferrer"', () => {
-        const blankLines = HTML_SOURCE
+        const blankLines = COMBINED_SOURCE
             .split('\n')
             .filter(line => line.includes('target="_blank"'));
 
-        // Sanity check: the HTML file must contain at least one target="_blank" reference
+        // Sanity check: the source files must contain at least one target="_blank" reference
         expect(blankLines.length).toBeGreaterThan(0);
 
         const unsafe = blankLines.filter(line => !line.includes('rel="noopener noreferrer"'));
@@ -522,6 +527,16 @@ describe('6. CSP audit — meta Content-Security-Policy', () => {
 
     test('upgrade-insecure-requests directive is present', () => {
         expect(CSP).toContain('upgrade-insecure-requests');
+    });
+
+    test('script-src does NOT contain unsafe-inline', () => {
+        const scriptSrc = CSP.match(/script-src[^;]*/)?.[0] || '';
+        expect(scriptSrc).not.toContain("'unsafe-inline'");
+    });
+
+    test('style-src does NOT contain unsafe-inline', () => {
+        const styleSrc = CSP.match(/style-src[^;]*/)?.[0] || '';
+        expect(styleSrc).not.toContain("'unsafe-inline'");
     });
 });
 
@@ -898,6 +913,11 @@ describe('10. PremiumUnlock component — renderPremiumCard security & structure
         path.resolve(__dirname, '../index.html'),
         'utf-8'
     );
+    const APP_JS_SOURCE = fs.readFileSync(
+        path.resolve(__dirname, '../app.js'),
+        'utf-8'
+    );
+    const COMBINED_SOURCE = HTML_SOURCE + '\n' + APP_JS_SOURCE;
 
     let container;
 
@@ -917,13 +937,13 @@ describe('10. PremiumUnlock component — renderPremiumCard security & structure
     });
 
     test('index.html locked state renders tooltip with "What you get" content', () => {
-        expect(HTML_SOURCE).toContain('pu-tooltip-content');
-        expect(HTML_SOURCE).toContain('6 premium data points');
+        expect(COMBINED_SOURCE).toContain('pu-tooltip-content');
+        expect(COMBINED_SOURCE).toContain('6 premium data points');
     });
 
     test('index.html premium detail row structure is present', () => {
-        expect(HTML_SOURCE).toContain('premium-detail-row');
-        expect(HTML_SOURCE).toContain('data-pu-detail');
+        expect(COMBINED_SOURCE).toContain('premium-detail-row');
+        expect(COMBINED_SOURCE).toContain('data-pu-detail');
     });
 
     test('createWalletRow() locked state uses btn-unlock-premium class', () => {

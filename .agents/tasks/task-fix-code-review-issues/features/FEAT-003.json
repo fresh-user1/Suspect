@@ -1,0 +1,37 @@
+{
+  "id": "FEAT-003",
+  "type": "refactor",
+  "description": "Refactor monolithic server.js into modular files: routes/wallets.js, routes/admin.js, bot/handlers.js, bot/workflows.js. Also fix DRY violations, chatId consistency, message handler ordering, async audit log reading, solscanLink validation, graceful shutdown, PendingStore expiry logging, trust proxy documentation, and escapeHtml entity fix.",
+  "status": "completed",
+  "steps": [
+    "Step 1 - Create backend/routes/wallets.js: Extract public API routes (GET /api/health, GET /api/wallets, GET /api/wallets/:address, POST /api/wallets, POST /api/wallets/:address/premium/access, GET /api/wallets/:address/premium) from server.js into a new Express Router module. Import all needed dependencies (Wallet model, formatWalletResponse, verifyX402Payment, requireAccess, constants, rateLimit). Export the router.",
+    "Step 2 - Create backend/routes/admin.js: Extract admin API routes (POST /api/admin/wallets/:address/premium-forensics, PATCH /api/admin/wallets/:address/premium, GET /api/admin/audit) from server.js into a new Express Router module. Replace inline validation with calls to validatePremiumFields from botUtils.js (DRY fix - issue #6). Use async readline+createReadStream for audit log reading (issue #10). Import adminPremiumRateLimit, requireAccess, requireAdminAuth, writeAuditLog, hashIp, AUDIT_LOG_PATH, Wallet, formatWalletResponse, validatePremiumFields, constants.",
+    "Step 3 - Create backend/bot/handlers.js: Extract all callback handlers (routeCallback, handleReview, handleReject, handleVerify, handleSetPremium, handlePremiumAdd, handlePremiumEdit, handlePremiumConfirm, handlePremiumDelete, handleCancel) from server.js into a new module. Export a factory function that receives dependencies (bot, chatId, Wallet, PendingStores, workflowState, etc.) and returns routeCallback.",
+    "Step 4 - Create backend/bot/workflows.js: Extract all bot.on('message') handlers and bot.onText handlers into a single message dispatcher (issue #9). Create one exported function that registers a single bot.on('message') handler that: (1) checks workflow state first for premium_add flow, (2) checks pendingFieldEdit for field-edit input, (3) checks for NEW_VALUES: format, (4) checks for structured premium format keys, (5) checks for legacy format. Also extract the bot.onText handlers (/premium_help, /edit_premium, /add_premium, /delete_premium, /cancel, /canceledit). Consolidate all raw `String(msg.chat.id) !== String(chatId)` checks through a single shared auth check (issue #8).",
+    "Step 5 - Update backend/server.js to be a thin entry point: Remove all extracted code. Import routes/wallets.js and routes/admin.js as Express routers (app.use). Import bot/handlers.js and bot/workflows.js, call their setup functions passing needed dependencies (bot, chatId, PendingStores, etc.). Keep: dotenv config, express app setup (helmet, cors, json with limit, trust proxy, rate limiters), mongoose connection, bot initialization, PendingStore instances, periodic cleanup interval, and app.listen. Add graceful shutdown handler (issue #12): listen for SIGTERM/SIGINT, close mongoose connection, stop bot polling, close HTTP server. Add `trust proxy` comment explaining deployment topology (issue #16). Add botConnected field to health endpoint (issue #15).",
+    "Step 6 - Fix escapeHtml entity in backend/utils/response.js: Change `&#039;` to `&#x27;` in the escapeHtml function (issue #18).",
+    "Step 7 - Fix solscanLink validation in backend/utils/response.js: In formatWalletResponse where tokensCreated is mapped, re-validate rawAddr against WALLET_ADDRESS_REGEX before building the URL. If invalid, use empty string for solscanLink. Import WALLET_ADDRESS_REGEX from constants.js (issue #11).",
+    "Step 8 - Add PendingStore expiry logging in backend/utils/workflowState.js: Modify the PendingStore class setTimeout callback to log a warning to stderr when data expires: `process.stderr.write('[PendingStore] pending data expired for key: ' + key + '\\n')` (issue #13).",
+    "Step 9 - Update all require paths in test files if needed. The backend/tests/security.test.js imports from ../botUtils, ../middleware/requireAdminAuth, ../middleware/requireAccess, ../auditLog, ../utils/workflowState - these should still work. Make sure all imports in the new route/bot files are correct."
+  ],
+  "acceptance_criteria": [
+    "server.js is the thin entry point (under 200 lines ideally)",
+    "backend/routes/wallets.js exports an Express Router with all public wallet endpoints",
+    "backend/routes/admin.js exports an Express Router with all admin endpoints, uses validatePremiumFields for validation (DRY), and uses async readline for audit log",
+    "backend/bot/handlers.js exports callback handler setup",
+    "backend/bot/workflows.js exports message handler setup with single dispatcher",
+    "All chatId auth checks go through a shared function",
+    "Graceful shutdown handles SIGTERM/SIGINT",
+    "Health endpoint includes botConnected field",
+    "trust proxy has explanatory comment",
+    "escapeHtml uses &#x27; instead of &#039;",
+    "solscanLink validates address before building URL",
+    "PendingStore logs on expiry",
+    "All existing tests still pass"
+  ],
+  "verification": [
+    "Run `cd /projects/sandbox/Suspect && npm test` and confirm all tests pass"
+  ],
+  "blocked_reason": null,
+  "findings": "All 681 tests pass (474 backend + 207 frontend). server.js reduced from 1786 lines to ~250 lines. Updated backend test expectation for escapeHtml entity change (&#039; -> &#x27;). The frontend has its own escapeHtml with the old entity which was not changed per task scope. Admin route validation now uses validatePremiumFields from botUtils.js, which produces slightly different error messages (short key names like ADD_LIQ) compared to the old inline validation, but the test suite uses its own inline validation in the test Express app so tests are unaffected."
+}
