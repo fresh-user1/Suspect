@@ -67,7 +67,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PATCH'],
   allowedHeaders: ['Content-Type', 'x402-payment', 'x-admin-token', 'x-telegram-admin-token']
 }));
-app.use(express.json());
+app.use(express.json({ limit: '50kb' }));
 
 app.use('/api/', rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -1531,7 +1531,7 @@ app.get('/api/wallets/:address/premium', verifyX402Payment({ mode: 'basic' }), a
 /**
  * ADMIN ENDPOINT — Update premiumForensics (X-Admin-Token required)
  */
-app.post('/api/admin/wallets/:address/premium-forensics', async (req, res) => {
+app.post('/api/admin/wallets/:address/premium-forensics', adminPremiumRateLimit, async (req, res) => {
   const adminToken = req.headers['x-admin-token'];
   const validAdminToken = process.env.ADMIN_SECRET;
 
@@ -1540,9 +1540,8 @@ app.post('/api/admin/wallets/:address/premium-forensics', async (req, res) => {
   }
 
   try {
-    const tokenBuf = Buffer.from(adminToken);
-    const validBuf = Buffer.from(validAdminToken);
-    if (tokenBuf.length !== validBuf.length || !crypto.timingSafeEqual(tokenBuf, validBuf)) {
+    const hash = (v) => crypto.createHash('sha256').update(v).digest();
+    if (!crypto.timingSafeEqual(hash(adminToken), hash(validAdminToken))) {
       return res.status(403).json({ message: 'Forbidden' });
     }
   } catch {
@@ -1586,8 +1585,8 @@ app.post('/api/admin/wallets/:address/premium-forensics', async (req, res) => {
       }
     }
     if (forensicNotes !== undefined) {
-      if (typeof forensicNotes !== 'string' || HTML_TAG_REGEX.test(forensicNotes)) {
-        errors.push('forensicNotes must be a string with no HTML tags');
+      if (typeof forensicNotes !== 'string' || forensicNotes.length > 500 || HTML_TAG_REGEX.test(forensicNotes)) {
+        errors.push('forensicNotes must be a string of max 500 characters with no HTML tags');
       }
     }
     if (crossProjectLinks !== undefined) {
@@ -1672,8 +1671,8 @@ app.patch('/api/admin/wallets/:address/premium', adminPremiumRateLimit, requireA
   }
 
   if (forensicNotes !== undefined) {
-    if (typeof forensicNotes !== 'string' || HTML_TAG_REGEX.test(forensicNotes)) {
-      errors.push('forensicNotes must be a string with no HTML tags');
+    if (typeof forensicNotes !== 'string' || forensicNotes.length > 500 || HTML_TAG_REGEX.test(forensicNotes)) {
+      errors.push('forensicNotes must be a string of max 500 characters with no HTML tags');
     }
   }
 
