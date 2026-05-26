@@ -2,7 +2,7 @@
   "id": "FEAT-004",
   "type": "fix",
   "description": "Address code review feedback: fix buildTestApp auth divergence, CORS assertion fragility, H003 severity calibration, and add JWT/JWKS coverage note in report scope.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Step 1 - Update buildTestApp() admin POST handler to use SHA-256 hash-then-compare matching production routes/admin.js lines 30-38",
     "Step 2 - Change CORS-blocking assertions in section 6 from status code checks to asserting absence of access-control-allow-origin header",
@@ -21,5 +21,5 @@
     "Run `npm test` from /projects/sandbox/Suspect and confirm all tests pass"
   ],
   "blocked_reason": null,
-  "findings": null
+  "findings": "All 4 review issues addressed successfully. Tests pass (760 total: 551 backend + 209 frontend). The SHA-256 hash-then-compare change in buildTestApp now correctly tests the production-equivalent code path where prefix/superset tokens are rejected by hash mismatch rather than length check. CORS assertions now check header semantics rather than implementation-specific status codes."
 }
