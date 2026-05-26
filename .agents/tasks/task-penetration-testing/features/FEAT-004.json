@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-004",
+  "type": "fix",
+  "description": "Address code review feedback: fix buildTestApp auth divergence, CORS assertion fragility, H003 severity calibration, and add JWT/JWKS coverage note in report scope.",
+  "status": "in_progress",
+  "steps": [
+    "Step 1 - Update buildTestApp() admin POST handler to use SHA-256 hash-then-compare matching production routes/admin.js lines 30-38",
+    "Step 2 - Change CORS-blocking assertions in section 6 from status code checks to asserting absence of access-control-allow-origin header",
+    "Step 3 - Downgrade PENTEST-H003 from HIGH to MEDIUM in docs/PENTEST_REPORT.md (finding section, summary table, and executive summary counts)",
+    "Step 4 - Add JWT/JWKS coverage clarification note in the Scope and Methodology section of the pentest report"
+  ],
+  "acceptance_criteria": [
+    "buildTestApp admin POST uses hash-then-compare pattern identical to production",
+    "CORS tests assert header absence rather than status codes for blocked origins",
+    "PENTEST-H003 severity is MEDIUM with updated rationale",
+    "Executive summary shows 2 high, 6 medium instead of 3 high, 5 medium",
+    "Scope section notes JWT/JWKS coverage in security.test.js vs basic-mode focus in penetration.test.js",
+    "All tests pass"
+  ],
+  "verification": [
+    "Run `npm test` from /projects/sandbox/Suspect and confirm all tests pass"
+  ],
+  "blocked_reason": null,
+  "findings": null
+}

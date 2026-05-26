@@ -99,14 +99,13 @@ function buildTestApp({ paymentSecret = 'test-secret', submitMax = 100, adminSec
     res.json({ premiumForensics: { addLiquidityValue: '45.2 SOL' } });
   });
 
-  // Admin POST premium-forensics
+  // Admin POST premium-forensics (matches production routes/admin.js lines 30-38)
   app.post('/api/admin/wallets/:address/premium-forensics', (req, res) => {
     const adminToken = req.headers['x-admin-token'];
     if (!adminToken || !adminSecret) return res.status(403).json({ message: 'Forbidden' });
     try {
-      const tokenBuf = Buffer.from(adminToken);
-      const validBuf = Buffer.from(adminSecret);
-      if (tokenBuf.length !== validBuf.length || !crypto.timingSafeEqual(tokenBuf, validBuf)) {
+      const hash = (v) => crypto.createHash('sha256').update(v).digest();
+      if (!crypto.timingSafeEqual(hash(adminToken), hash(adminSecret))) {
         return res.status(403).json({ message: 'Forbidden' });
       }
     } catch {
@@ -705,28 +704,28 @@ describe('6. Security Header and CORS Verification (OWASP A05:2021 - Security Mi
     const res = await request(app)
       .get('/api/wallets')
       .set('Origin', 'https://evil.example.com');
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   test('CORS blocks request from subdomain of allowed origin', async () => {
     const res = await request(app)
       .get('/api/wallets')
       .set('Origin', 'https://sub.suspected.dev');
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   test('CORS blocks request from http:// variant (protocol mismatch)', async () => {
     const res = await request(app)
       .get('/api/wallets')
       .set('Origin', 'http://suspected.dev');
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   test('CORS blocks request from suspected.dev.evil.com (suffix attack)', async () => {
     const res = await request(app)
       .get('/api/wallets')
       .set('Origin', 'https://suspected.dev.evil.com');
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   test('error responses include security headers (X-Content-Type-Options)', async () => {
@@ -754,7 +753,7 @@ describe('6. Security Header and CORS Verification (OWASP A05:2021 - Security Mi
     const res = await request(app)
       .get('/api/wallets')
       .set('Origin', 'null');
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
 
