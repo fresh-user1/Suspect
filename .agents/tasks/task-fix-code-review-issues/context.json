@@ -1,0 +1,31 @@
+{
+  "project_type": "Express.js + MongoDB + Telegram Bot backend with static HTML frontend (monorepo)",
+  "language": "JavaScript (Node.js, CommonJS)",
+  "build_system": "npm workspaces (root package.json with workspaces: [backend, frontend])",
+  "test_framework": "Jest in both backend and frontend workspaces. Backend uses supertest for HTTP testing. Frontend uses jest-environment-jsdom.",
+  "build_command": "cd /projects/sandbox/Suspect && npm install",
+  "test_command": "cd /projects/sandbox/Suspect && npm test",
+  "verification_instructions": "1. Run npm install at root. 2. Run npm test (runs both backend and frontend tests). 3. Check no lint errors.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "cd /projects/sandbox/Suspect && npm install",
+  "environment_constraints": "OPEN_INTERNET mode. MongoDB not available for integration tests but unit tests use mocked Express apps. No Docker daemon needed.",
+  "contribution_requirements": "Keep all existing functionality working. Maintain backward compatibility with all API endpoints. Bot must continue to function.",
+  "key_patterns": "Backend: CommonJS modules, Express middleware pattern, PendingStore for TTL maps, validatePremiumFields in botUtils.js for validation, requireAccess/requireAdminAuth for auth. Frontend: single HTML file with inline CSS (lines 49-1263) and inline JS (lines 1271-2678). Tests: supertest-based HTTP testing in backend, jsdom-based DOM tests in frontend.",
+  "relevant_files": [
+    "backend/server.js",
+    "backend/botUtils.js",
+    "backend/constants.js",
+    "backend/auditLog.js",
+    "backend/utils/response.js",
+    "backend/utils/workflowState.js",
+    "backend/middleware/requireAccess.js",
+    "backend/middleware/requireAdminAuth.js",
+    "backend/middleware/verifyX402Payment.js",
+    "backend/models/Wallet.js",
+    "backend/tests/security.test.js",
+    "frontend/index.html",
+    "frontend/tests/security.test.js",
+    "scripts/check-frontend-security.js"
+  ],
+  "directory_structure": "Root: monorepo with backend/ and frontend/ workspaces. backend/: server.js (main entry, 1786 lines), middleware/, models/, utils/, tests/, scripts/. frontend/: index.html (2680 lines), tests/. scripts/: check-frontend-security.js."
+}

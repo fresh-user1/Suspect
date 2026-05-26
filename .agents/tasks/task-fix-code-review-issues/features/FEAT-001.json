@@ -1,0 +1,20 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Environment setup - install dependencies and verify baseline tests pass",
+  "status": "completed",
+  "steps": [
+    "Run `cd /projects/sandbox/Suspect && npm install` to install all workspace dependencies",
+    "Run `cd /projects/sandbox/Suspect && npm test` to verify baseline tests pass",
+    "Record which tests pass/fail so we know the baseline state"
+  ],
+  "acceptance_criteria": [
+    "npm install completes successfully",
+    "Existing tests run (note any pre-existing failures)"
+  ],
+  "verification": [
+    "Run `cd /projects/sandbox/Suspect && npm install && npm test`"
+  ],
+  "blocked_reason": null,
+  "findings": "npm install completed successfully (658 packages). All tests pass: backend 2 suites / 474 tests, frontend 4 suites / 207 tests (681 total). No pre-existing test failures. Some npm deprecation warnings (whatwg-encoding, inflight, har-validator, request, glob, uuid) and 16 audit vulnerabilities reported but not blocking."
+}

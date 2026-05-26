@@ -1,0 +1,7 @@
+{
+  "task_id": "task-fix-code-review-issues",
+  "task_description": "Fix all 18 issues identified in code review: critical security fixes, refactoring server.js into modules, DRY violations, frontend CSP hardening and file splitting, plus various medium and low priority improvements",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}
