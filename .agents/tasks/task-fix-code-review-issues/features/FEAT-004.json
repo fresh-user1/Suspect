@@ -2,7 +2,7 @@
   "id": "FEAT-004",
   "type": "refactor",
   "description": "Split frontend/index.html into external CSS and JS files, update CSP to remove 'unsafe-inline'",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Step 1 - Create frontend/styles.css: Extract all content between <style> (line 49) and </style> (line 1263) from index.html into this new file.",
     "Step 2 - Create frontend/app.js: Extract the main inline script block (lines 1552-2678 approximately - the large script block containing API_BASE_URL, escapeHtml, safeInnerHtml, loadWallets, form handling, theme toggle, hero canvas, etc.) into this new file. Keep the small theme-detection script (lines 1271-1278) as a separate tiny inline script OR move it to a separate frontend/theme-init.js file.",
@@ -24,5 +24,5 @@
     "Run `cd /projects/sandbox/Suspect && npm test` and confirm all tests pass"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All CSS extracted to frontend/styles.css (1213 lines), main JS to frontend/app.js (1125 lines), theme-init to frontend/theme-init.js (6 lines). index.html reduced from 2680 to 333 lines. CSP hardened by removing unsafe-inline from both script-src and style-src. Updated escapeHtml in app.js to use &#x27; instead of &#039;. Tests in sections 5 and 10 were updated to also read app.js since JS template content moved there. check-frontend-security.js refactored to check both index.html and app.js for innerHTML issues. All 683 tests pass."
 }
