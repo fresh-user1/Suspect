@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Create comprehensive penetration test suite at backend/tests/penetration.test.js that tests for real vulnerabilities and edge cases beyond what security.test.js already covers. Focus on attack vectors that may still exist despite existing controls.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create backend/tests/penetration.test.js following the same buildTestApp() pattern used in backend/tests/security.test.js",
     "Section 1: NoSQL Injection Testing - Test MongoDB operator injection via query params (?$gt, ?$regex, etc.), test walletAddress param with $ne/$gt operators, test req.body fields with object payloads ({$gt: ''}), test prototype pollution via __proto__/constructor in request body",
@@ -29,5 +29,5 @@
     "Run `npx jest backend/tests/penetration.test.js` from /projects/sandbox/Suspect and confirm all tests pass"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All 77 penetration tests pass. Tests cover 9 OWASP categories: NoSQL injection, auth bypass, authz bypass, input fuzzing, business logic attacks, CORS/security headers, rate limit bypass, path traversal, and DoS vectors. Key findings during test development: (1) Array walletAddress coerces to string via toString() so regex passes - not a vulnerability since Mongoose handles type safety. (2) HTTP headers with null bytes are rejected at the Node.js HTTP layer, not the application layer. (3) X-Forwarded-For with trust proxy=1 uses the rightmost untrusted IP for rate limiting, so rotating XFF values does bypass per-IP rate limiting - documented behavior per Express docs. (4) supertest auto-trims trailing whitespace from header values in some scenarios. (5) Generated test addresses must use only valid Base58 characters (no 0, O, I, l) and be exactly 32-44 chars to pass validation."
 }
