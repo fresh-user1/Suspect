@@ -31,5 +31,5 @@
     "Grep for '^' in backend/package.json dependencies (should find none in production deps)"
   ],
   "blocked_reason": null,
-  "findings": "One pre-existing test ('30. Oracle price cache - 5-min TTL > does NOT use cached price when TTL has expired') now fails due to the intentional stale-cache fallback feature (fix #7). The test expected getSolPriceUSD() to throw when cache TTL expires and the fetch fails. With the new stale-cache fallback (up to 30 minutes), the function now returns the stale cached price instead of throwing - this is the desired security improvement. The test would need to be updated to set fetchedAt beyond the 30-minute stale window to test the 'no usable cache' error path. All other 550 backend tests + 209 frontend tests pass."
+  "findings": "One pre-existing test ('30. Oracle price cache - 5-min TTL > does NOT use cached price when TTL has expired') was updated to validate stale-cache fallback behavior. The test now verifies getSolPriceUSD() returns stale cache when within 30-min staleness window, and a new test validates the function throws when cache is older than 30 minutes. All 552 backend + 209 frontend tests pass."
 }
