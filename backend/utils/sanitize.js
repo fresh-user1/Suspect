@@ -12,10 +12,12 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
  * Returns a shallow copy of the object with dangerous prototype-polluting
- * keys removed. Does not mutate the input.
+ * keys removed from the TOP LEVEL ONLY. Does not recurse into nested objects.
+ * This is sufficient for the current use case where all premium forensic fields
+ * are validated as strings or arrays of strings before reaching this point.
  *
  * @param {object} obj - Object to sanitize (typically user-influenced data)
- * @returns {object} Sanitized copy with __proto__, constructor, prototype keys removed
+ * @returns {object} Sanitized shallow copy with __proto__, constructor, prototype keys removed
  */
 function stripDangerousKeys(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;

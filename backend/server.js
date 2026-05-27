@@ -370,7 +370,16 @@ bot.on('callback_query', async (query) => {
 });
 
 // Periodic cleanup
-setInterval(() => workflowState.cleanup(), 5 * 60 * 1000);
+setInterval(() => {
+  workflowState.cleanup();
+  // SECURITY: Clean up stale bot rate limiter entries to prevent memory growth
+  const now = Date.now();
+  for (const [key, entry] of botRateLimiter) {
+    if (now - entry.windowStart > BOT_RATE_WINDOW_MS) {
+      botRateLimiter.delete(key);
+    }
+  }
+}, 5 * 60 * 1000);
 
 /**
  * ==========================

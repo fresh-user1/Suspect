@@ -10,7 +10,7 @@
 const readline = require('readline');
 const fs = require('fs');
 const crypto = require('crypto');
-const { stripDangerousKeys } = require('./utils/sanitize');
+const { stripDangerousKeys } = require('../utils/sanitize');
 
 module.exports = function createAdminRoutes({ Wallet, formatWalletResponse, validatePremiumFields, requireAccess, requireAdminAuth, adminPremiumRateLimit, writeAuditLog, hashIp, AUDIT_LOG_PATH, constants }) {
   const express = require('express');
