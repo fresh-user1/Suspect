@@ -63,6 +63,11 @@ module.exports = function createWalletRoutes({ Wallet, formatWalletResponse, ver
 
   router.get('/api/wallets/:address', premiumQueryGate, async (req, res) => {
     try {
+      // SECURITY: Random delay (0-50ms) to prevent timing-based enumeration
+      // of wallet existence. Without this, an attacker could distinguish between
+      // existing and non-existing wallets based on response time differences.
+      await new Promise(r => setTimeout(r, Math.random() * 50));
+
       const hasPremiumAccess = req.hasPremiumAccess === true;
       const selectFields = hasPremiumAccess
         ? '-forensic -__v +premiumForensics'

@@ -119,6 +119,13 @@ module.exports = function setupBotWorkflows(deps) {
 
     if (!data.WalletId) return;
 
+    // SECURITY: Validate ObjectId format before database query to prevent
+    // CastError exceptions and potential injection via malformed IDs
+    if (!mongoose.Types.ObjectId.isValid(data.WalletId)) {
+      await bot.sendMessage(chatId, `❌ Invalid WalletId format: ${data.WalletId}`);
+      return;
+    }
+
     const wallet = await Wallet.findById(data.WalletId);
     if (!wallet) {
       await bot.sendMessage(chatId, `❌ Wallet ID tidak ditemukan: ${data.WalletId}`);
