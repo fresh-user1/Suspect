@@ -2384,16 +2384,29 @@ describe('30. Oracle price cache — 5-min TTL', () => {
     expect(_caches.price.fetchedAt).toBe(fakeNow);
   });
 
-  test('does NOT use cached price when TTL has expired', async () => {
+  test('uses stale cache fallback when TTL expired but within 30-min staleness window', async () => {
     const fakeNow    = 10_000_000;
     const cachedPrice = 180.00;
-    // Inject a cache entry that is exactly at the TTL boundary (expired)
+    // Inject a cache entry that is just past TTL (5min + 1ms) but within stale window (30min)
     _caches.price = { priceUSD: cachedPrice, fetchedAt: fakeNow - PRICE_CACHE_TTL_MS - 1 };
     // Date.now() is past the TTL window
     jest.spyOn(Date, 'now').mockReturnValue(fakeNow);
 
-    // getSolPriceUSD() must attempt an HTTP re-fetch; in tests there is no real network,
-    // so it rejects — proving the cache was bypassed
+    // SECURITY: With stale-cache fallback, the function returns the cached price
+    // instead of throwing when the oracle is unreachable but cache is < 30 min old
+    const price = await getSolPriceUSD();
+    expect(price).toBe(cachedPrice);
+  });
+
+  test('throws when cache is older than stale window (30 minutes)', async () => {
+    const PRICE_STALE_MAX_MS = 30 * 60 * 1000;
+    const fakeNow    = 100_000_000;
+    const cachedPrice = 180.00;
+    // Inject a cache entry that is older than the 30-minute stale window
+    _caches.price = { priceUSD: cachedPrice, fetchedAt: fakeNow - PRICE_STALE_MAX_MS - 1 };
+    jest.spyOn(Date, 'now').mockReturnValue(fakeNow);
+
+    // When cache is beyond stale window and oracle is unreachable, function must throw
     await expect(getSolPriceUSD()).rejects.toThrow();
   });
 
