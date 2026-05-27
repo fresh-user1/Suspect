@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "docs",
   "description": "Update SECURITY.md to document all new security mitigations added in FEAT-001 and FEAT-002.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "1. Add a new section '## 12. Advanced Attack Vector Mitigations' to SECURITY.md after the existing section 11.",
     "2. Document JWT Replay Prevention: explain that all JWT verification now enforces maxAge: 5m, rejecting tokens older than 5 minutes.",
@@ -29,5 +29,5 @@
     "Grep for 'IP_HASH_SALT' in SECURITY.md"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "Documentation-only change. Added section 12 with all 12 mitigations and IP_HASH_SALT to the env var checklist in section 8. No code changes, no build/test needed."
 }
