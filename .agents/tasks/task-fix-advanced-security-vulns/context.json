@@ -1,0 +1,32 @@
+{
+  "project_type": "Node.js/Express backend with vanilla HTML/CSS/JS frontend, MongoDB via Mongoose, Telegram bot, x402 payment gateway",
+  "language": "JavaScript (CommonJS)",
+  "build_system": "npm workspaces (root, backend, frontend)",
+  "test_framework": "Jest with supertest for backend; Jest with jsdom for frontend",
+  "build_command": "npm install --workspaces",
+  "test_command": "npm test (runs backend and frontend tests)",
+  "verification_instructions": "1. Run npm install at root. 2. Run npm test to execute all test suites. 3. Verify no lint errors.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "npm install at root (workspace-aware)",
+  "environment_constraints": "OPEN_INTERNET - full network access. No MongoDB instance available so tests use mocking/AST validation.",
+  "contribution_requirements": "Create new branch for fixes. Each fix should be minimal and targeted. Add comments explaining security rationale. Update SECURITY.md with new mitigations.",
+  "key_patterns": "Factory pattern for routes and bot handlers (dependency injection). Middleware uses Express pattern. Constants centralized in backend/constants.js. Utility functions in backend/botUtils.js. PendingStore for workflow state. writeAuditLog for audit entries. hashIp for privacy-preserving logging.",
+  "relevant_files": [
+    "backend/middleware/verifyX402Payment.js",
+    "backend/middleware/requireAccess.js",
+    "backend/middleware/requireAdminAuth.js",
+    "backend/routes/wallets.js",
+    "backend/routes/admin.js",
+    "backend/bot/handlers.js",
+    "backend/bot/workflows.js",
+    "backend/auditLog.js",
+    "backend/server.js",
+    "backend/package.json",
+    "frontend/app.js",
+    "frontend/index.html",
+    "frontend/package.json",
+    "package.json",
+    "SECURITY.md"
+  ],
+  "directory_structure": "Root contains package.json (workspaces), SECURITY.md, scripts/. backend/ has server.js entry point, routes/, middleware/, bot/, models/, utils/, tests/. frontend/ has index.html, app.js, styles.css, tests/."
+}

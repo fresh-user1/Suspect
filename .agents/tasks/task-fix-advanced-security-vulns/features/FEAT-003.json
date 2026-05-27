@@ -1,0 +1,33 @@
+{
+  "id": "FEAT-003",
+  "type": "docs",
+  "description": "Update SECURITY.md to document all new security mitigations added in FEAT-001 and FEAT-002.",
+  "status": "pending",
+  "steps": [
+    "1. Add a new section '## 12. Advanced Attack Vector Mitigations' to SECURITY.md after the existing section 11.",
+    "2. Document JWT Replay Prevention: explain that all JWT verification now enforces maxAge: 5m, rejecting tokens older than 5 minutes.",
+    "3. Document Legacy Forensic Input fix: explain that the race condition was fixed by requiring explicit WalletId in all forensic input formats.",
+    "4. Document Bot Token Security: explain the startup warning for test tokens in production and rate limiting for bot commands.",
+    "5. Document x402 SDK SRI: explain that dynamic script injection now includes the same integrity hash as the static tag.",
+    "6. Document TOCTOU fix: explain that wallet report submission now handles concurrent requests via duplicate key error handling.",
+    "7. Document MongoDB Query Amplification fix: explain offset is capped at 10000.",
+    "8. Document Oracle Fallback: explain stale-cache fallback (30 min max staleness) and floor price validation.",
+    "9. Document Dependency Pinning: explain that all production deps use exact versions.",
+    "10. Document Prototype Pollution Protection: explain stripDangerousKeys utility.",
+    "11. Document Salted IP Hashing: explain IP_HASH_SALT environment variable.",
+    "12. Document Timing Oracle Prevention: explain random delay normalization.",
+    "13. Document ObjectId Validation: explain all findById calls validate ObjectId format first.",
+    "14. Add IP_HASH_SALT to the Environment Variable Checklist (section 8)."
+  ],
+  "acceptance_criteria": [
+    "SECURITY.md has a new section documenting all 12 advanced attack vector mitigations",
+    "IP_HASH_SALT is listed in the environment variable checklist",
+    "Each mitigation entry explains the vulnerability, the fix, and where to find the code"
+  ],
+  "verification": [
+    "Read SECURITY.md and confirm section 12 exists with all 12 mitigations documented",
+    "Grep for 'IP_HASH_SALT' in SECURITY.md"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

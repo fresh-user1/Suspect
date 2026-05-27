@@ -119,23 +119,50 @@ async function getJwks() {
   return data.keys;
 }
 
-// ── SOL/USD price oracle (cached, 5-min TTL) ──────────────────────────────────
+// SECURITY: Maximum staleness for cached price data.
+// If the oracle is unreachable, we can still use recently cached data up to this age.
+const PRICE_STALE_MAX_MS = 30 * 60 * 1000; // 30 minutes
+
+// SECURITY: Floor price to prevent oracle manipulation attacks.
+// If the oracle returns a price below this, it is rejected as suspicious.
+const SOL_PRICE_FLOOR_USD = 1.0;
+
 /**
  * Returns the current SOL/USD price from CoinGecko.
  * Cached for PRICE_CACHE_TTL_MS to protect against oracle manipulation attacks.
+ * Falls back to stale cache (up to 30 minutes) if the oracle is unreachable.
+ * Rejects prices below SOL_PRICE_FLOOR_USD as potential manipulation.
  */
 async function getSolPriceUSD() {
   const now = Date.now();
+
+  // Return fresh cache if available
   if (_caches.price.priceUSD !== null && (now - _caches.price.fetchedAt) < PRICE_CACHE_TTL_MS) {
     return _caches.price.priceUSD;
   }
-  const data = await fetchJson(SOL_PRICE_URL);
-  const price = data && data.solana && data.solana.usd;
-  if (typeof price !== 'number' || price <= 0) {
-    throw new Error('Invalid SOL/USD price from oracle');
+
+  // Attempt to fetch fresh price
+  try {
+    const data = await fetchJson(SOL_PRICE_URL);
+    const price = data && data.solana && data.solana.usd;
+    if (typeof price !== 'number' || price <= 0) {
+      throw new Error('Invalid SOL/USD price from oracle');
+    }
+    // SECURITY: Reject suspiciously low prices that may indicate oracle manipulation
+    if (price < SOL_PRICE_FLOOR_USD) {
+      throw new Error(`SOL/USD price $${price} is below floor of $${SOL_PRICE_FLOOR_USD} - possible oracle manipulation`);
+    }
+    _caches.price = { priceUSD: price, fetchedAt: now };
+    return price;
+  } catch (fetchErr) {
+    // SECURITY: Stale cache fallback - use last known price if within staleness window
+    if (_caches.price.priceUSD !== null && (now - _caches.price.fetchedAt) < PRICE_STALE_MAX_MS) {
+      console.warn(`[verifyX402Payment] Oracle fetch failed, using stale cache (age: ${Math.round((now - _caches.price.fetchedAt) / 1000)}s): ${fetchErr.message}`);
+      return _caches.price.priceUSD;
+    }
+    // No usable cache - propagate the error
+    throw new Error(`SOL/USD oracle unavailable and no recent cache: ${fetchErr.message}`);
   }
-  _caches.price = { priceUSD: price, fetchedAt: now };
-  return price;
 }
 
 // ── Payment attempt logger ─────────────────────────────────────────────────────
@@ -251,8 +278,11 @@ function verifyX402Payment(options = {}) {
 
       // ── 4. Verify JWT signature using the x402gateway.io public key ────────
       const publicKey = jwkToPublicKey(jwk);
+      // SECURITY: Enforce token expiration (max 5 minutes) to prevent JWT replay attacks.
+      // Tokens without exp claim or older than 5 minutes are rejected.
       const payload   = jwt.verify(paymentHeader, publicKey, {
-        algorithms: ['RS256', 'ES256', 'PS256']
+        algorithms: ['RS256', 'ES256', 'PS256'],
+        maxAge: '5m'
       });
 
       // ── 5. Determine USD value of the payment ──────────────────────────────
@@ -305,4 +335,4 @@ function verifyX402Payment(options = {}) {
   };
 }
 
-module.exports = { verifyX402Payment, getSolPriceUSD, getJwks, _caches };
+module.exports = { verifyX402Payment, getSolPriceUSD, getJwks, _caches, PRICE_STALE_MAX_MS, SOL_PRICE_FLOOR_USD };

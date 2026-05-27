@@ -1,0 +1,7 @@
+{
+  "task_id": "task-fix-advanced-security-vulns",
+  "task_description": "Fix all 12 categories of advanced security vulnerabilities identified in the Suspect project: JWT replay attacks, race conditions, prototype pollution, oracle failures, timing attacks, dependency pinning, and more. Update SECURITY.md documentation.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

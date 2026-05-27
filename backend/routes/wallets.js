@@ -38,7 +38,10 @@ module.exports = function createWalletRoutes({ Wallet, formatWalletResponse, ver
       const limitParam = parseInt(req.query.limit, 10);
       const limit = Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 1000 ? limitParam : 50;
       const offsetParam = parseInt(req.query.offset, 10);
-      const offset = Number.isFinite(offsetParam) && offsetParam >= 0 ? offsetParam : 0;
+      // SECURITY: Cap offset to prevent MongoDB skip() query amplification attacks.
+      // Large skip values cause MongoDB to scan and discard all preceding documents.
+      const MAX_OFFSET = 10000;
+      const offset = Number.isFinite(offsetParam) && offsetParam >= 0 ? Math.min(offsetParam, MAX_OFFSET) : 0;
       const wallets = await Wallet.find({ status: 'verified' })
         .select('-forensic -premiumForensics -__v')
         .skip(offset)
@@ -128,27 +131,46 @@ module.exports = function createWalletRoutes({ Wallet, formatWalletResponse, ver
         return res.status(400).json({ success: false, message: 'Invalid transaction hash format.' });
       }
 
-      const existing = await Wallet.findOne({ walletAddress });
+      const existing = await Wallet.findOneAndUpdate(
+        { walletAddress },
+        { $inc: { reportCount: 1 } },
+        { new: true }
+      );
+
       if (existing) {
-        existing.reportCount = (existing.reportCount || 0) + 1;
-        await existing.save();
         return res.json({ success: true, message: 'Report added to existing case', data: { caseNumber: existing.caseNumber } });
       }
 
-      const wallet = new Wallet({
-        walletAddress,
-        evidence: {
-          txHash: txHash || undefined,
-          description: description || undefined
-        },
-        projectName: projectName || undefined,
-        tokenAddress: tokenAddress || undefined
-      });
+      // No existing document - create new one
+      try {
+        const wallet = new Wallet({
+          walletAddress,
+          evidence: {
+            txHash: txHash || undefined,
+            description: description || undefined
+          },
+          projectName: projectName || undefined,
+          tokenAddress: tokenAddress || undefined
+        });
 
-      await wallet.save();
-      await requestForensicInput(wallet);
+        await wallet.save();
+        await requestForensicInput(wallet);
 
-      return res.status(201).json({ success: true, message: 'Report submitted', data: { caseNumber: wallet.caseNumber } });
+        return res.status(201).json({ success: true, message: 'Report submitted', data: { caseNumber: wallet.caseNumber } });
+      } catch (saveErr) {
+        // SECURITY: Handle duplicate key error from race condition gracefully
+        if (saveErr.code === 11000) {
+          const existingWallet = await Wallet.findOneAndUpdate(
+            { walletAddress },
+            { $inc: { reportCount: 1 } },
+            { new: true }
+          );
+          if (existingWallet) {
+            return res.json({ success: true, message: 'Report added to existing case', data: { caseNumber: existingWallet.caseNumber } });
+          }
+        }
+        throw saveErr;
+      }
     } catch (err) {
       console.error('POST /api/wallets error:', err.message);
       res.status(500).json({ success: false, message: 'Internal server error' });

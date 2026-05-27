@@ -77,8 +77,10 @@ function requireAdminAuth(source = 'api') {
         // conventions; the public-key type implicitly constrains which algorithm can
         // succeed, providing an additional layer against algorithm-confusion attacks.
         const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+        // SECURITY: Enforce token expiration (max 5 minutes) to prevent JWT replay attacks
         const payload   = jwt.verify(paymentHeader, publicKey, {
-          algorithms: ['RS256', 'ES256', 'PS256']
+          algorithms: ['RS256', 'ES256', 'PS256'],
+          maxAge: '5m'
         });
 
         payerAddress = payload.payer || payload.from || payload.sub;
