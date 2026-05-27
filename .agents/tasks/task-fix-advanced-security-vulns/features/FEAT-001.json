@@ -1,0 +1,35 @@
+{
+  "id": "FEAT-001",
+  "type": "fix",
+  "description": "Fix P0 and P1 critical/high priority security vulnerabilities (issues 1-8): JWT replay attack prevention, legacy forensic input race condition, bot token exposure mitigation, x402 SDK dynamic SRI bypass, report submission TOCTOU race condition, MongoDB skip() query amplification, oracle price fallback, and dependency pinning.",
+  "status": "completed",
+  "steps": [
+    "1. JWT Replay Attack (backend/middleware/verifyX402Payment.js): In jwt.verify() calls (line ~193 in premium mode), add options: { maxAge: '5m' } to enforce expiration. Also add maxAge to jwt.verify() in backend/middleware/requireAccess.js (line ~117) and backend/middleware/requireAdminAuth.js (line ~83). Add a comment explaining the security rationale.",
+    "2. Legacy Forensic Input Race Condition (backend/bot/workflows.js): In handleLegacyForensicInput function (~line 30-65), the code does Wallet.findOne({ status: 'pending' }).sort({ createdAt: -1 }) without any identifier. This is dangerous. Remove or deprecate this handler entirely - instead, require a WalletId field in the legacy forensic format. If 'WalletId' is not present, send a bot message asking for it. Validate ObjectId before lookup.",
+    "3. Bot Token Exposure Mitigation (backend/server.js): Add a startup warning after bot initialization (~line 118) that checks if NODE_ENV is 'production' and the TELEGRAM_BOT_TOKEN looks like a test token (e.g., contains 'test' or is very short). Add rate limiting for bot command processing using a simple in-memory counter (max 30 messages per minute per chat). Document this in SECURITY.md.",
+    "4. x402 SDK Dynamic SRI Bypass (frontend/app.js): In loadX402Sdk() function (~line 548-565), the dynamically created script element does not include the 'integrity' attribute. Add integrity='sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC' (matching the static tag in frontend/index.html line 49) to the dynamically created script element.",
+    "5. Report Submission TOCTOU Race Condition (backend/routes/wallets.js): In POST /api/wallets (~line 91-128), replace the findOne + new Wallet + save pattern with a try/catch that first attempts to save, and if a duplicate key error (code 11000) is thrown, falls back to incrementing reportCount on the existing document using findOneAndUpdate with $inc. Alternatively, use findOneAndUpdate with upsert logic.",
+    "6. MongoDB skip() Query Amplification (backend/routes/wallets.js): In GET /api/wallets (~line 32-43), the offset is validated as >= 0 but has no upper cap. Add a cap: const MAX_OFFSET = 10000; and clamp offset to Math.min(offset, MAX_OFFSET). Return an error or just cap silently.",
+    "7. Oracle Price Manipulation / Single Point of Failure (backend/middleware/verifyX402Payment.js): In getSolPriceUSD() (~line 107-118), if the CoinGecko API fails, the function throws, breaking the entire premium flow. Add stale-cache fallback: if fetch fails AND cached price exists AND cache is less than 30 minutes old, return stale cached price. Also add a hardcoded floor price (e.g., $1 USD minimum for SOL) as a sanity check against oracle manipulation.",
+    "8. Supply Chain - Dependency Pinning (backend/package.json, package.json, frontend/package.json): Remove the ^ prefix from all dependency versions in production dependencies. In backend/package.json: cors, dotenv, express, express-rate-limit, helmet, jsonwebtoken, mongoose, node-telegram-bot-api. Leave devDependencies with ^ as they don't affect production."
+  ],
+  "acceptance_criteria": [
+    "jwt.verify() calls in verifyX402Payment.js, requireAccess.js, and requireAdminAuth.js all include maxAge: '5m' option",
+    "handleLegacyForensicInput in workflows.js requires a WalletId field and validates it before database lookup",
+    "Server startup logs a warning if TELEGRAM_BOT_TOKEN appears to be a test/dev token in production",
+    "Bot message processing has rate limiting (max 30 messages/minute)",
+    "loadX402Sdk() in frontend/app.js includes the same integrity hash as the static script tag",
+    "POST /api/wallets handles concurrent submissions gracefully without TOCTOU race",
+    "GET /api/wallets caps offset at 10000",
+    "getSolPriceUSD() returns stale cache (up to 30 min) on fetch failure, and validates floor price",
+    "All production dependencies in backend/package.json use exact pinned versions (no ^)"
+  ],
+  "verification": [
+    "Run: cd /projects/sandbox/Suspect && npm install",
+    "Run: cd /projects/sandbox/Suspect && npm test (both backend and frontend test suites)",
+    "Grep for 'maxAge' in verifyX402Payment.js, requireAccess.js, requireAdminAuth.js",
+    "Grep for '^' in backend/package.json dependencies (should find none in production deps)"
+  ],
+  "blocked_reason": null,
+  "findings": "One pre-existing test ('30. Oracle price cache - 5-min TTL > does NOT use cached price when TTL has expired') was updated to validate stale-cache fallback behavior. The test now verifies getSolPriceUSD() returns stale cache when within 30-min staleness window, and a new test validates the function throws when cache is older than 30 minutes. All 552 backend + 209 frontend tests pass."
+}

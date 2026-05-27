@@ -7,6 +7,7 @@
  * All chatId auth checks use a shared isAdminChat function (issue #8).
  */
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 
 module.exports = function setupBotWorkflows(deps) {
   const { bot, chatId, Wallet, workflowState, pendingPremiumEntry, pendingFieldEdit, pendingEditConfirm, pendingBulkEdit, pendingPremiumData, pendingDelete, PREMIUM_INPUT_KEYS, PREMIUM_WORKFLOW_FIELDS, WORKFLOW_FIELD_PROMPTS, ARRAY_PREMIUM_FIELDS, parsePremiumInput, validatePremiumFields, buildPremiumPreview, buildBulkDiffPreview, buildDiffPreview, CAMEL_TO_KEY, SENSITIVE_FIELDS, showWorkflowConfirmation, CALLBACK, lookupVerifiedWallet, buildEditCurrentValues, buildDeletePreview, PREMIUM_HELP_TEXT, WALLET_ADDRESS_REGEX } = deps;
@@ -38,6 +39,22 @@ module.exports = function setupBotWorkflows(deps) {
       if (key && value) data[key] = value;
     });
 
+    // SECURITY: Require a WalletId field to prevent race condition where forensic
+    // data could be applied to the wrong wallet via findOne({ status: 'pending' })
+    if (!data.WalletId) {
+      await bot.sendMessage(chatId,
+        '⚠️ Missing WalletId field. Please include WalletId in your forensic input.\n\n' +
+        'Format:\nWalletId: <wallet_id>\nLiquidityBefore: ...\nLiquidityAfter: ...\nDrainDurationHours: ...\nDetectedPattern: ...\nWalletFunding: ...'
+      );
+      return;
+    }
+
+    // SECURITY: Validate ObjectId to prevent NoSQL injection
+    if (!mongoose.Types.ObjectId.isValid(data.WalletId)) {
+      await bot.sendMessage(chatId, '❌ Invalid WalletId format.');
+      return;
+    }
+
     // Basic numeric validation for forensic data
     const liquidityBefore = Number(data.LiquidityBefore);
     const liquidityAfter = Number(data.LiquidityAfter);
@@ -52,10 +69,14 @@ module.exports = function setupBotWorkflows(deps) {
       return; // silently ignore malformed pattern data
     }
 
-    const wallet = await Wallet.findOne({ status: 'pending' })
-      .sort({ createdAt: -1 });
+    // SECURITY: Use findById with explicit WalletId instead of findOne({ status: 'pending' })
+    // to prevent TOCTOU race condition where concurrent requests could target wrong wallet
+    const wallet = await Wallet.findById(data.WalletId);
 
-    if (!wallet) return;
+    if (!wallet) {
+      await bot.sendMessage(chatId, `❌ Wallet not found for ID: ${data.WalletId}`);
+      return;
+    }
 
     wallet.forensic = {
       liquidityBefore,
@@ -97,6 +118,13 @@ module.exports = function setupBotWorkflows(deps) {
     });
 
     if (!data.WalletId) return;
+
+    // SECURITY: Validate ObjectId format before database query to prevent
+    // CastError exceptions and potential injection via malformed IDs
+    if (!mongoose.Types.ObjectId.isValid(data.WalletId)) {
+      await bot.sendMessage(chatId, `❌ Invalid WalletId format: ${data.WalletId}`);
+      return;
+    }
 
     const wallet = await Wallet.findById(data.WalletId);
     if (!wallet) {

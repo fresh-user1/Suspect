@@ -37,8 +37,17 @@ const AUDIT_LOG_PATH = path.join(AUDIT_LOG_DIR, 'admin_audit.log');
   }
 }());
 
+// SECURITY: Salt for IP hashing to prevent rainbow table attacks.
+// Uses IP_HASH_SALT env var if available, otherwise generates a random salt per process.
+// A random per-process salt means hashes are not comparable across restarts,
+// which is acceptable for privacy-preserving audit logging.
+const IP_HASH_SALT = process.env.IP_HASH_SALT || crypto.randomBytes(32).toString('hex');
+if (!process.env.IP_HASH_SALT) {
+  process.stderr.write('[auditLog] WARNING: IP_HASH_SALT not set. Using random per-process salt. Set IP_HASH_SALT env var for consistent hashing across restarts.\n');
+}
+
 /**
- * Hash an IP address for privacy-preserving logging.
+ * Hash an IP address with salt for privacy-preserving logging.
  * Returns undefined for falsy input so the field is omitted from non-API sources.
  *
  * @param {string} ip
@@ -46,7 +55,7 @@ const AUDIT_LOG_PATH = path.join(AUDIT_LOG_DIR, 'admin_audit.log');
  */
 function hashIp(ip) {
   if (!ip || typeof ip !== 'string') return undefined;
-  return 'sha256-' + crypto.createHash('sha256').update(ip).digest('hex');
+  return 'sha256-' + crypto.createHash('sha256').update(IP_HASH_SALT + ip).digest('hex');
 }
 
 /**

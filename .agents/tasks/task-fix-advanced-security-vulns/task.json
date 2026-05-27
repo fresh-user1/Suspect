@@ -1,0 +1,14 @@
+{
+  "task_id": "task-fix-advanced-security-vulns",
+  "task_description": "Fix all 12 categories of advanced security vulnerabilities identified in the Suspect project: JWT replay attacks, race conditions, prototype pollution, oracle failures, timing attacks, dependency pinning, and more. Update SECURITY.md documentation.",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null,
+  "verification": {
+    "build": "pass",
+    "tests": "pass",
+    "test_quality": "pass",
+    "docker_build": "skipped",
+    "summary": "All 761 tests pass (552 backend + 209 frontend). Code review issues (broken require path, memory leak, shallow sanitize docs) fixed. All 12 security vulnerabilities addressed with targeted minimal fixes."
+  }
+}

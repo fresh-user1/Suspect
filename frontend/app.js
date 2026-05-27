@@ -538,6 +538,9 @@ function loadX402Sdk() {
         // Inject a fresh element so the events are guaranteed to trigger.
         const script = document.createElement('script');
         script.src = 'https://cdn.x402gateway.io/sdk/v1/x402.min.js';
+        // SECURITY: Include SRI hash to prevent supply-chain attacks via dynamic script injection.
+        // This must match the integrity hash on the static <script> tag in index.html.
+        script.integrity = 'sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC';
         script.crossOrigin = 'anonymous';
         script.referrerPolicy = 'no-referrer';
         script.addEventListener('load', resolve);

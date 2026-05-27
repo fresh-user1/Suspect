@@ -10,6 +10,7 @@
 const readline = require('readline');
 const fs = require('fs');
 const crypto = require('crypto');
+const { stripDangerousKeys } = require('../utils/sanitize');
 
 module.exports = function createAdminRoutes({ Wallet, formatWalletResponse, validatePremiumFields, requireAccess, requireAdminAuth, adminPremiumRateLimit, writeAuditLog, hashIp, AUDIT_LOG_PATH, constants }) {
   const express = require('express');
@@ -75,7 +76,8 @@ module.exports = function createAdminRoutes({ Wallet, formatWalletResponse, vali
 
       wallet.set('premiumForensics', Object.assign(
         wallet.premiumForensics ? wallet.premiumForensics.toObject() : {},
-        update
+        // SECURITY: Sanitize update object to prevent prototype pollution
+        stripDangerousKeys(update)
       ));
       await wallet.save();
 
@@ -143,7 +145,8 @@ module.exports = function createAdminRoutes({ Wallet, formatWalletResponse, vali
       if (forensicNotes !== undefined)        { before.forensicNotes        = existing.forensicNotes        ?? null; after.forensicNotes        = forensicNotes;        update.forensicNotes        = forensicNotes;        fieldsChanged.push('forensicNotes'); }
       if (crossProjectLinks !== undefined)    { before.crossProjectLinks    = existing.crossProjectLinks    ?? [];   after.crossProjectLinks    = crossProjectLinks;    update.crossProjectLinks    = crossProjectLinks;    fieldsChanged.push('crossProjectLinks'); }
 
-      wallet.set('premiumForensics', Object.assign({}, existing, update));
+      // SECURITY: Sanitize update object to prevent prototype pollution
+      wallet.set('premiumForensics', Object.assign({}, existing, stripDangerousKeys(update)));
       await wallet.save();
 
       const timestamp = new Date().toISOString();

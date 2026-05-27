@@ -127,11 +127,36 @@ mongoose.connection.on('disconnected', () => {
 const bot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN, { polling: true });
 const chatId = process.env.TELEGRAM_CHAT_ID;
 
+// SECURITY: Warn if TELEGRAM_BOT_TOKEN appears to be a test/dev token in production
+if (process.env.NODE_ENV === 'production') {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (token && (token.includes('test') || token.includes('TEST') || token.length < 30)) {
+    console.warn('SECURITY WARNING: TELEGRAM_BOT_TOKEN appears to be a test/dev token. Ensure a production token is configured.');
+  }
+}
+
 // Track bot connection status (issue #15, BUG-009: recover on any successful event)
 let botConnected = true;
 bot.on('polling_error', () => { botConnected = false; });
 bot.on('message', () => { botConnected = true; });
 bot.on('callback_query', () => { botConnected = true; });
+
+// SECURITY: Rate limiting for bot command processing to prevent abuse
+const botRateLimiter = new Map();
+const BOT_RATE_LIMIT = 30; // max messages per minute
+const BOT_RATE_WINDOW_MS = 60 * 1000;
+
+function checkBotRateLimit(chatIdKey) {
+  const now = Date.now();
+  const entry = botRateLimiter.get(chatIdKey);
+  if (!entry || now - entry.windowStart > BOT_RATE_WINDOW_MS) {
+    botRateLimiter.set(chatIdKey, { count: 1, windowStart: now });
+    return true;
+  }
+  if (entry.count >= BOT_RATE_LIMIT) return false;
+  entry.count++;
+  return true;
+}
 
 const telegramAdminAuth = requireAdminAuth('telegram');
 
@@ -320,6 +345,13 @@ setupBotWorkflows({
 });
 
 bot.on('callback_query', async (query) => {
+  // SECURITY: Rate limit bot command processing
+  const queryChatId = String(query.message?.chat?.id || query.from?.id || '');
+  if (!checkBotRateLimit(queryChatId)) {
+    await bot.answerCallbackQuery(query.id, { text: '⚠️ Rate limit exceeded. Please wait.' });
+    return;
+  }
+
   if (!telegramAdminAuth(query)) {
     await bot.answerCallbackQuery(query.id, { text: '⛔ Unauthorized.' });
     return;
@@ -338,7 +370,16 @@ bot.on('callback_query', async (query) => {
 });
 
 // Periodic cleanup
-setInterval(() => workflowState.cleanup(), 5 * 60 * 1000);
+setInterval(() => {
+  workflowState.cleanup();
+  // SECURITY: Clean up stale bot rate limiter entries to prevent memory growth
+  const now = Date.now();
+  for (const [key, entry] of botRateLimiter) {
+    if (now - entry.windowStart > BOT_RATE_WINDOW_MS) {
+      botRateLimiter.delete(key);
+    }
+  }
+}, 5 * 60 * 1000);
 
 /**
  * ==========================

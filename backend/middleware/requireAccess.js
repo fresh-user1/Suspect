@@ -142,8 +142,10 @@ function requireAccess(level, options = {}) {
 
             // 3. Verify JWT signature — algorithm list mirrors requireAdminAuth
             const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+            // SECURITY: Enforce token expiration (max 5 minutes) to prevent JWT replay attacks
             const payload   = jwt.verify(paymentHeader, publicKey, {
-              algorithms: ['RS256', 'ES256', 'PS256']
+              algorithms: ['RS256', 'ES256', 'PS256'],
+              maxAge: '5m'
             });
 
             // 4. Extract payer address from JWT claims

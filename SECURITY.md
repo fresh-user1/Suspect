@@ -266,6 +266,9 @@ Before deploying any new feature, ensure:
 - [ ] `TELEGRAM_ADMIN_USER_IDS` — comma-separated list of authorised Telegram user IDs (empty = any user in the admin chat)
 - [ ] `TELEGRAM_ADMIN_TOKEN` — static token accepted in the `x-telegram-admin-token` header for HTTP admin routes
 
+**Security Hardening**
+- [ ] `IP_HASH_SALT` — 64-character hex string used to salt IP hashes in audit logs; if not set, a random per-process salt is generated (hashes not comparable across restarts)
+
 ---
 
 ## 9. Reporting Vulnerabilities
@@ -381,3 +384,105 @@ If premium data is leaked or tampered:
 2. Rotate `TELEGRAM_BOT_TOKEN`
 3. Review `admin_audit.log` for suspicious updates
 4. Notify affected paying users via Twitter [@suspecteddotdev](https://twitter.com/suspecteddotdev)
+
+---
+
+## 12. Advanced Attack Vector Mitigations
+
+The following security hardening measures address advanced attack vectors identified during penetration testing. Each mitigation is minimal and targeted to its specific vulnerability.
+
+### 12.1 JWT Replay Attack Prevention (P0)
+
+**Vulnerability**: JWT tokens verified by `verifyX402Payment.js`, `requireAccess.js`, and `requireAdminAuth.js` did not enforce expiration (`exp`), allowing replayed tokens to be reused indefinitely.
+
+**Fix**: All `jwt.verify()` calls now include `maxAge: '5m'`, rejecting tokens older than 5 minutes regardless of their `exp` claim.
+
+**Location**: `backend/middleware/verifyX402Payment.js`, `backend/middleware/requireAccess.js`, `backend/middleware/requireAdminAuth.js`
+
+### 12.2 Legacy Forensic Input Race Condition (P0)
+
+**Vulnerability**: `handleLegacyForensicInput` in `workflows.js` applied forensic data to the most recent pending wallet (`findOne({ status: 'pending' }).sort({ createdAt: -1 })`) without any identifier. Simultaneous reports could cross-contaminate forensic data.
+
+**Fix**: The handler now requires a `WalletId:` field in the input. If absent, it prompts the admin. The WalletId is validated as a proper MongoDB ObjectId before database lookup.
+
+**Location**: `backend/bot/workflows.js`
+
+### 12.3 Bot Token Exposure & Rate Limiting (P0)
+
+**Vulnerability**: No runtime check for test/dev bot tokens in production. No rate limiting on bot command processing.
+
+**Fix**: Added startup warning if `TELEGRAM_BOT_TOKEN` appears to be a test/dev token when `NODE_ENV=production`. Added per-chat rate limiting (30 messages/minute) for bot callback query processing.
+
+**Location**: `backend/server.js`
+
+### 12.4 x402 SDK Dynamic SRI Bypass (P1)
+
+**Vulnerability**: `loadX402Sdk()` in the frontend dynamically injected a `<script>` tag without the `integrity` attribute, bypassing the SRI protection of the static tag in `<head>`.
+
+**Fix**: The dynamically created script element now includes the same `integrity="sha384-..."` hash as the static `<script>` tag in `index.html`.
+
+**Location**: `frontend/app.js`
+
+### 12.5 Report Submission TOCTOU Race Condition (P1)
+
+**Vulnerability**: `POST /api/wallets` used a non-atomic `findOne` + `new Wallet` + `save` pattern. Two simultaneous requests with the same wallet address could both create new documents.
+
+**Fix**: Replaced with atomic `findOneAndUpdate` for existing wallets, plus a `try/catch` for MongoDB duplicate key errors (code 11000) as a secondary safety net for the create path.
+
+**Location**: `backend/routes/wallets.js`
+
+### 12.6 MongoDB skip() Query Amplification (P1)
+
+**Vulnerability**: The `offset` query parameter for `GET /api/wallets` had no upper bound. Extremely large values forced MongoDB to scan and skip all preceding documents, causing CPU and I/O amplification.
+
+**Fix**: Offset is capped at `MAX_OFFSET = 10000`. Values above this are silently clamped.
+
+**Location**: `backend/routes/wallets.js`
+
+### 12.7 Oracle Price Fallback & Floor Price (P1)
+
+**Vulnerability**: If the CoinGecko API failed, the entire premium payment flow broke with no fallback. Additionally, a compromised oracle could return an artificially low SOL/USD price, making payments appear to meet the threshold when they should not.
+
+**Fix**: Added stale-cache fallback (returns last known price if the cache is less than 30 minutes old). Added floor price validation (`$1 USD minimum`) to reject suspiciously low oracle responses as potential manipulation.
+
+**Location**: `backend/middleware/verifyX402Payment.js`
+
+### 12.8 Supply Chain - Dependency Pinning (P1)
+
+**Vulnerability**: All production dependencies in `backend/package.json` used caret ranges (`^`), allowing automatic installation of newer minor/patch versions that could introduce malicious code via supply-chain attacks.
+
+**Fix**: Pinned all production dependencies to exact versions (removed `^` prefix). Applies to `backend/package.json` and `frontend/package.json`.
+
+**Location**: `backend/package.json`, `frontend/package.json`
+
+### 12.9 Prototype Pollution Protection (P2)
+
+**Vulnerability**: `Object.assign({}, existing, update)` in bot handlers and admin routes could be exploited if the `update` object contained `__proto__`, `constructor`, or `prototype` keys, potentially polluting the Object prototype.
+
+**Fix**: Created `backend/utils/sanitize.js` with a `stripDangerousKeys()` helper that removes prototype-polluting keys from objects. Applied to all `Object.assign` calls that merge user-influenced data.
+
+**Location**: `backend/utils/sanitize.js`, `backend/bot/handlers.js`, `backend/routes/admin.js`
+
+### 12.10 Salted IP Hashing (P2)
+
+**Vulnerability**: `hashIp()` in `auditLog.js` used unsalted SHA-256, making the hashes vulnerable to rainbow table attacks (IP addresses have low entropy).
+
+**Fix**: Added salt prepended to the IP before hashing. Salt is read from `IP_HASH_SALT` environment variable. If not set, a random per-process salt is generated with a startup warning.
+
+**Location**: `backend/auditLog.js`
+
+### 12.11 Timing Oracle Prevention (P3)
+
+**Vulnerability**: `GET /api/wallets/:address` returned 404 faster than successful lookups, allowing attackers to enumerate wallet existence via response timing.
+
+**Fix**: Added a random delay (0-50ms) before all responses in the handler, normalizing timing regardless of whether the wallet exists.
+
+**Location**: `backend/routes/wallets.js`
+
+### 12.12 ObjectId Validation on Legacy Input (P3)
+
+**Vulnerability**: `handleLegacyPremiumInput` in `workflows.js` called `Wallet.findById(data.WalletId)` without first validating that `WalletId` is a proper MongoDB ObjectId, potentially triggering CastError exceptions.
+
+**Fix**: Added `mongoose.Types.ObjectId.isValid()` check before the database query. Invalid IDs receive an error message via the bot.
+
+**Location**: `backend/bot/workflows.js`

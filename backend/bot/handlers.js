@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { stripDangerousKeys } = require('../utils/sanitize');
 
 /**
  * Telegram bot callback query handlers.
@@ -242,7 +243,8 @@ module.exports = function createBotHandlers(deps) {
       if (parsed.forensicNotes !== undefined)        { before.forensicNotes        = existing.forensicNotes        ?? null; after.forensicNotes        = parsed.forensicNotes;        update.forensicNotes        = parsed.forensicNotes;        fieldsChanged.push('forensicNotes'); }
       if (parsed.crossProjectLinks !== undefined)    { before.crossProjectLinks    = existing.crossProjectLinks    ?? [];   after.crossProjectLinks    = parsed.crossProjectLinks;    update.crossProjectLinks    = parsed.crossProjectLinks;    fieldsChanged.push('crossProjectLinks'); }
 
-      wallet.set('premiumForensics', Object.assign({}, existing, update));
+      // SECURITY: Sanitize update object to prevent prototype pollution via Object.assign
+      wallet.set('premiumForensics', Object.assign({}, existing, stripDangerousKeys(update)));
       await wallet.save();
 
       writeAuditLog({
@@ -297,7 +299,7 @@ module.exports = function createBotHandlers(deps) {
 
       wallet.set('premiumForensics', Object.assign(
         wallet.premiumForensics ? wallet.premiumForensics.toObject() : {},
-        update
+        stripDangerousKeys(update)
       ));
       await wallet.save();
 
@@ -360,7 +362,7 @@ module.exports = function createBotHandlers(deps) {
 
       wallet.set('premiumForensics', Object.assign(
         wallet.premiumForensics ? wallet.premiumForensics.toObject() : {},
-        update
+        stripDangerousKeys(update)
       ));
       await wallet.save();
 
